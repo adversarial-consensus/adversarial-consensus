@@ -1,5 +1,15 @@
 # Adversarial Consensus — Project Doc
-Last updated: 2026-11-23
+Last updated: 2026-11-30 (Ismail: local models, Judge, VRAM)
+
+## Change log — 2026-11-30 (models only)
+- **Local models measured (Ismail):** Mistral-7B and Qwen2.5-7B are both Q4_K_M. They do NOT fit together in 8 GB VRAM, so Ollama swaps them (3-5 s per switch). Open Risk #2 resolved.
+- **Judge:** Llama-3.3-70B is retired on Groq (free/developer). Proposed replacement openai/gpt-oss-120b works on Ismail's free account. Open Risk #1 updated. Confirmed by the team.
+- **Generator = Mistral-7B** in all local tests (proposal said Llama-3.1-8B). Confirmed by the team (Open Risk #13).
+
+### Decisions confirmed by the team
+1. Generator Mistral-7B-Instruct (v0.3) instead of Llama-3.1-8B. Proposal and slides to be updated.
+2. Judge openai/gpt-oss-120b (Groq) instead of Llama-3.3-70B / Llama-3.1-70B.
+3. Q4_K_M as the only official quantization; model swapping accepted (Q8_0 only as an optional single-model reference).
 
 ## Pitch (as proposed to professor, Oct 26 2026 — source of truth for problem framing)
 LLMs answer with the same confidence whether right or wrong. RAG grounds
@@ -88,19 +98,49 @@ documented stretch goal only, same as before — not pursued this round
 given time constraints and the decision to stop adding rows (above).
 
 ## Stack (current — verify before trusting, catalogs change)
-- Generator: Mistral-7B-Instruct, local via Ollama
-  -> STILL UNRESOLVED: proposal to professor named Llama-3.1-8B-Instruct.
-     This discrepancy has not been reconciled with the team or the
-     professor as of this update. Decide and document before any
-     presentation of results.
-- Prosecutor: Qwen2.5-7B-Instruct, local via Ollama (matches proposal —
-  different model family from Generator, to avoid shared blind spots,
-  per pitch)
-- Judge: Llama-3.3-70B-Versatile via Groq free API
-  -> STILL UNRESOLVED: proposal named Llama-3.1-70B-Versatile. Live
-     verification against Groq's current catalog has not been done.
-     Run: curl https://api.groq.com/openai/v1/models before trusting
-     this model name in any run.
+- Generator: Mistral-7B-Instruct (Ollama `mistral:7b` = v0.3 instruct, Q4_K_M), local via Ollama
+  -> CONFIRMED by the team (all local tests use it). The proposal to the professor named
+     Llama-3.1-8B-Instruct. Reason for the change: the professor's remark
+     (reported by Ismail) that agents must not come from the same model
+     family. With Mistral / Qwen / gpt-oss the three agents are three
+     different families. Update the slides ("Technologies") and document
+     this before any presentation of results (Open Risk #13).
+- Prosecutor: Qwen2.5-7B-Instruct (Ollama `qwen2.5:7b`, Q4_K_M), local via
+  Ollama (matches proposal — different model family from Generator, to
+  avoid shared blind spots, per pitch)
+- Judge: **openai/gpt-oss-120b via Groq free tier** — PROPOSED by Rihab,
+  verified technically on Ismail's account 2026-11-30, CONFIRMED by the team.
+  - Why: llama-3.3-70b-versatile is retired on Groq for free/developer
+    accounts (shutdown announced for 2026-08-16, Groq deprecations page)
+    and is not in the model list of Ismail's account. The proposal's
+    llama-3.1-70b-versatile is not in the list either (its deprecation date
+    was not verified directly; Rihab reports 2025-01-24).
+    qwen/qwen3.6-27b was retired too (shutdown 2026-09-14, Groq changelog).
+    Its successor qwen/qwen3.8-27b exists but is NOT recommended as Judge:
+    same family as the Prosecutor.
+  - Test on Ismail's account: model listed, one call OK (~1 s), JSON reply
+    valid in 2/2 tests, reasoning_effort "low" and "medium" accepted.
+  - It is a reasoning model: reasoning tokens count as output tokens. Use
+    max_tokens ~1000, reasoning_effort "low" by default, and ask for JSON
+    {"final_answer", "reason"}.
+  - Free limits seen in Ismail's console (organization level): 30 requests/min,
+    1,000 requests/day, 8,000 tokens/min, 200,000 tokens/day. Measured: ~370-470
+    tokens for a small Judge call. A request above the per-minute token limit
+    is rejected, so cap the context sent to the Judge (agents.py cuts it at
+    6,000 characters) and pace calls. Limits are per organization: each
+    member uses their own key; never commit keys.
+  - Plan B (untested): gpt-oss-20b local via Ollama. It does not fit fully in
+    8 GB VRAM (Rihab estimates ~16 GB), so it would run split CPU/GPU:
+    slower, weaker, and it would change the comparison.
+  - Confound, now measured in a pilot: the Judge (120B) is far larger than
+    the Generator (7B), so the baseline "same big model, single pass, no debate"
+    was run on the dev rows (oracle context, rough checker, one run). Result:
+    gpt-oss-120b alone scored about the same as the debate with the Judge
+    (lenient 35/39 vs 37/39; strict 33/39 vs 29/39). It fixed errors the debate
+    missed (the Prosecutor never objected, so the Judge was not called), but its
+    answers are shorter and drop parts of compound answers. Tiny n, provisional
+    rows, descriptive only: no evidence yet that debate beats the big model
+    alone, and the pitch question (debate vs single pass) is not answered.
 - Retrieval: metadata filter (model + AD number) BEFORE dense search
   over ChromaDB, bge-large-en-v1.5 embeddings — never dense-only
 - Ingestion: federalregister.gov/api/v1/documents.json, FAA RULE docs
@@ -117,11 +157,23 @@ given time constraints and the decision to stop adding rows (above).
   structural chunks.
 - Orchestration: LangGraph StateGraph, hard stop at round 2 (3 fallback
   only), summarize prior rounds not full replay
-- Local quantization: benchmarking Q4_K_M vs Q8_0 (Ismail). NOTE: Q8_0
-  roughly doubles VRAM vs Q4_K_M for the same model — on 8GB VRAM,
-  running Mistral-7B + Qwen2.5-7B concurrently at Q8_0 likely will not
-  fit. Check VRAM math before burning time benchmarking a config that
-  can't run both models together. STILL UNCONFIRMED as of this update.
+- Local quantization: Q4_K_M is the official configuration. Measured
+  (Ismail; RTX 3070 laptop 8 GB, 32 GB RAM, Ollama 0.40.18):
+  - `ollama show`: Mistral-7B v0.3 and Qwen2.5-7B are both Q4_K_M.
+  - Each model alone: 100% GPU (`ollama ps`: Mistral 5.0 GB, Qwen 4.8 GB at
+    num_ctx 4096).
+  - Both together do NOT fit (9.8 GB loaded vs ~8.3 GB free VRAM). Alternating
+    calls reloaded the model every time (3.1-3.3 s for Mistral, 3.5-4.7 s for
+    Qwen per switch) and only one stayed loaded. Speed once loaded: 69-81
+    tok/s (Mistral), 57-72 tok/s (Qwen; varies from run to run); a short answer takes ~0.3 s.
+  - Q8_0 NOT benchmarked yet. Sizes: Mistral q8_0 7.7 GB (Ollama library
+    page; ~1.75x Q4_K_M, not 2x); Qwen2.5-7B Q8_0 ~7.5-8.1 GB (community
+    GGUF pages, not confirmed on Ollama's page). Two together cannot fit; one
+    alone is borderline and may split CPU/GPU, so its speed is not comparable
+    with Q4_K_M. Use Q8_0 only as a single-model reference (VRAM/latency
+    labelled as partial offload).
+  - Idea, not implemented: run the eval stage by stage over all questions
+    (all Generator calls, then all Prosecutor calls) to cut the model swaps.
 - Eval: deterministic numeric-match checker (regex/extraction against
   gold values) = PRIMARY metric. NOT YET BUILT — this is the next
   active work item after ingestion validation (see Build Order).
@@ -140,18 +192,29 @@ given time constraints and the decision to stop adding rows (above).
   FALSE objection on an already-correct answer — does Judge resist it
   — NOT YET BUILT
 - Reproducibility: temperature=0 / fixed seed on reported runs, log
-  full transcripts per debate round
+  full transcripts per debate round. Local models: temperature 0, seed 42,
+  num_ctx 4096. Groq Judge: temperature 0 but no seed, so outputs can differ
+  between runs. Record model tags (`ollama list`), the Groq model id and
+  reasoning_effort in the README.
 - Infra: Camber (GitHub Student Pack), Groq free tier (Judge only), zero
-  paid compute
+  paid compute. Ismail's machine: HP Omen, RTX 3070 laptop 8 GB VRAM, 32 GB
+  RAM, Ollama 0.40.18.
 
 ## Open Risks (update status as resolved)
-1. [ ] Groq catalog churns — verify llama-3.3-70b-versatile live, AND
-       confirm whether llama-3.1-70b-versatile (the proposal's stated
-       model) is still available or was actually deprecated. STILL
-       OPEN.
-2. [ ] Mistral-7B + Qwen2.5-7B concurrent VRAM on ONE machine for
-       OFFICIAL benchmark runs — STILL OPEN, not addressed during
-       gold-standard work.
+1. [~] Groq catalog churns — PARTIALLY RESOLVED (2026-11-30). Verified live
+       on Ismail's account (Groq SDK model list + console limits): no Llama
+       3.x model is available; openai/gpt-oss-120b is, and a test call works.
+       llama-3.3-70b-versatile: retired 2026-08-16 (Groq deprecations page).
+       llama-3.1-70b-versatile (proposal): not available (deprecation date
+       not verified directly). Proposed Judge: openai/gpt-oss-120b.
+       Team confirmed gpt-oss-120b. STILL OPEN: update proposal/slides; Groq may retire
+       models again, so keep the model id in one variable (GROQ_MODEL) and
+       re-run groq_test.py before every official run.
+2. [x] Mistral-7B + Qwen2.5-7B concurrent VRAM — RESOLVED 2026-11-30
+       (Ismail): they do NOT fit together in 8 GB even at Q4_K_M; official
+       runs use Q4_K_M with model swapping (3-5 s per switch). See Local
+       quantization. STILL TO DO: optional Q8_0 single-model reference;
+       stage-by-stage eval to cut swaps.
 3. [ ] Regex chunker unvalidated on real AD formatting — STILL OPEN,
        now the next active work item (Build Order step 2).
 4. [ ] Dense retrieval may not discriminate numeric near-misses —
@@ -198,10 +261,24 @@ given time constraints and the decision to stop adding rows (above).
 12. [ ] NEW: 1 row (81, "NEEDS HUMAN REVIEW") has a question and answer
         that do not match each other — needs a full rewrite or parking,
         not a patch.
-13. [ ] NEW: Generator/Judge model-name drift from the original pitch
-        (see Stack above) has never been reconciled or documented
-        anywhere the professor would see it. Decide and document before
-        any results presentation.
+13. [~] Generator/Judge model-name drift from the original pitch — CONFIRMED
+        by the team: Generator Mistral-7B (proposal: Llama-3.1-8B), Judge
+        openai/gpt-oss-120b (proposal: Llama-3.1-70B; this file before:
+        Llama-3.3-70B). STILL TO DO: update the proposal/slides and tell the
+        professor before any results presentation.
+14. [ ] NEW: Groq free-tier limits (8,000 tokens/min, 200,000 tokens/day,
+        1,000 requests/day, organization level). Keep Judge prompts short,
+        pace calls, one key per member. Real retrieval passages will make
+        Judge prompts larger than in a small test (~230 prompt tokens).
+
+## Local tooling for the models (Ismail)
+| File | Purpose |
+|---|---|
+| agents.py | generate() / prosecute() / single_pass() (Ollama); judge() / big_single_pass() (Groq: 429 retry, token pacing, 6,000-char context cap). Models and settings via env vars GENERATOR_MODEL, PROSECUTOR_MODEL, GROQ_MODEL, GROQ_REASONING_EFFORT |
+| bench.py | VRAM / latency / tok/s: `single` and `pair` modes |
+| groq_test.py / groq_judge_test.py | check Groq access, model list, and token use of a Judge call |
+
+Run on Ismail's machine: agents.py (Ollama calls, Groq helper, `big_single_pass`), both Groq tests, bench.py `pair` and `single`. Only stub-tested so far: the env-var model overrides (GENERATOR_MODEL / PROSECUTOR_MODEL).
 
 ## Team
 - **Soufiane — Orchestration & Agent Logic**
@@ -211,10 +288,10 @@ given time constraints and the decision to stop adding rows (above).
   - Routing logic + circuit-breaker, hard stop at round 3
   - Led gold-standard curation, cleanup, and audit coordination
 - **Ismail — Infrastructure & Local Models**
-  - Local runtime via Ollama / GGUF
-  - Quantization benchmark (Q4_K_M vs Q8_0) + VRAM management for
-    Mistral-7B and Qwen2.5-7B (8GB VRAM — see stack note above)
-  - Latency / token throughput optimization
+  - Local runtime via Ollama / GGUF — DONE: Mistral-7B and Qwen2.5-7B run 100% on GPU; interface in agents.py (generate / prosecute / single_pass / judge)
+  - Quantization benchmark (Q4_K_M vs Q8_0) + VRAM management — VRAM question DONE (they do not fit together; swap); Q8_0 benchmark NOT started
+  - Latency / token throughput optimization — first measurements done (bench.py pair); stage-by-stage eval not implemented
+  - Groq Judge access check — DONE (gpt-oss-120b works on his account)
 - **Rihab — RAG Pipeline & Embeddings**
   - FAA AD ingestion (API), regex structural chunking — next active
     work item, not yet started
