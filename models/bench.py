@@ -1,18 +1,20 @@
 """bench.py - VRAM / latency / throughput benchmark for local models (Ollama).
 
-    python bench.py single mistral:7b qwen2.5:7b      # each model alone: cold load, tok/s, VRAM, % GPU
-    python bench.py pair mistral:7b qwen2.5:7b        # deployment shape: do BOTH stay loaded? cost of swapping
+    python models/bench.py single mistral:7b qwen2.5:7b   # each model alone: cold load, tok/s, VRAM, % GPU
+    python models/bench.py pair mistral:7b qwen2.5:7b     # deployment shape: do BOTH stay loaded? cost of swapping
 
-Writes bench_results.csv. Close Steam/Brave first and keep the laptop plugged in (High performance).
+Appends to models/bench_results.csv (next to this file). Close Steam/Brave first and keep the laptop plugged in (High performance).
 Settings match the pipeline: temperature 0, seed 42, num_ctx 4096.
 """
 import csv
+import os
 import sys
 import time
 
 import ollama
 
 OPTIONS = {"temperature": 0, "seed": 42, "num_ctx": 4096}
+RESULTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bench_results.csv")
 SYSTEM = "Answer using ONLY the context. Reply with the short answer only (value and unit), no explanation."
 PROMPTS = [
     ("Within how many days after the effective date does AD 2025-18-07 require revising the program?",
@@ -94,9 +96,9 @@ def pair(a, b):
 if __name__ == "__main__":
     mode, models = sys.argv[1], sys.argv[2:]
     rows = single(models) if mode == "single" else pair(models[0], models[1])
-    with open("bench_results.csv", "a", newline="", encoding="utf-8") as f:
+    with open(RESULTS, "a", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=sorted({k for r in rows for k in r}))
         if f.tell() == 0:
             w.writeheader()
         w.writerows(rows)
-    print("\nAppended to bench_results.csv")
+    print(f"\nAppended to {RESULTS}")

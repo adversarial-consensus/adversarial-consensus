@@ -2,8 +2,8 @@
 
 Setup (PowerShell, key is never written in a file or committed):
     pip install groq
-    $env:GROQ_API_KEY = "API"
-    python groq_test.py
+    $env:GROQ_API_KEY = "gsk_..."
+    python models/groq_test.py
 """
 import os
 import time

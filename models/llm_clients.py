@@ -1,4 +1,10 @@
-"""agents.py - local model interface for the debate pipeline."""
+"""models/llm_clients.py - model interface for the debate pipeline (Ollama local + Groq Judge).
+
+Soufiane imports (from the repo root):
+    from models.llm_clients import generate, prosecute, judge, single_pass
+Salma can reuse big_single_pass(question, context): the Judge's big model answering alone
+(the "no debate" baseline). Smoke test:  python -m models.llm_clients
+"""
 import json
 import os
 import time
@@ -93,7 +99,10 @@ def _groq():
     global _groq_client
     if _groq_client is None:
         from groq import Groq  # imported lazily so local-only use needs no Groq key
-        _groq_client = Groq(api_key=os.environ["GROQ_API_KEY"])
+        key = os.environ.get("GROQ_API_KEY")
+        if not key:
+            raise SystemExit('GROQ_API_KEY is not set in this PowerShell window. Run: $env:GROQ_API_KEY = "gsk_..."  then try again.')
+        _groq_client = Groq(api_key=key)
     return _groq_client
 
 
