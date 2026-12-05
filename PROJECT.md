@@ -126,7 +126,7 @@ given time constraints and the decision to stop adding rows (above).
   - Free limits seen in Ismail's console (organization level): 30 requests/min,
     1,000 requests/day, 8,000 tokens/min, 200,000 tokens/day. Measured: ~370-470
     tokens for a small Judge call. A request above the per-minute token limit
-    is rejected, so cap the context sent to the Judge (agents.py cuts it at
+    is rejected, so cap the context sent to the Judge (models/llm_clients.py cuts it at
     6,000 characters) and pace calls. Limits are per organization: each
     member uses their own key; never commit keys.
   - Plan B (untested): gpt-oss-20b local via Ollama. It does not fit fully in
@@ -209,7 +209,7 @@ given time constraints and the decision to stop adding rows (above).
        not verified directly). Proposed Judge: openai/gpt-oss-120b.
        Team confirmed gpt-oss-120b. STILL OPEN: update proposal/slides; Groq may retire
        models again, so keep the model id in one variable (GROQ_MODEL) and
-       re-run groq_test.py before every official run.
+       re-run models/groq_test.py before every official run.
 2. [x] Mistral-7B + Qwen2.5-7B concurrent VRAM — RESOLVED 2026-11-30
        (Ismail): they do NOT fit together in 8 GB even at Q4_K_M; official
        runs use Q4_K_M with model swapping (3-5 s per switch). See Local
@@ -274,11 +274,11 @@ given time constraints and the decision to stop adding rows (above).
 ## Local tooling for the models (Ismail)
 | File | Purpose |
 |---|---|
-| agents.py | generate() / prosecute() / single_pass() (Ollama); judge() / big_single_pass() (Groq: 429 retry, token pacing, 6,000-char context cap). Models and settings via env vars GENERATOR_MODEL, PROSECUTOR_MODEL, GROQ_MODEL, GROQ_REASONING_EFFORT |
-| bench.py | VRAM / latency / tok/s: `single` and `pair` modes |
-| groq_test.py / groq_judge_test.py | check Groq access, model list, and token use of a Judge call |
+| models/llm_clients.py | generate() / prosecute() / single_pass() (Ollama); judge() / big_single_pass() (Groq: 429 retry, token pacing, 6,000-char context cap). Models and settings via env vars GENERATOR_MODEL, PROSECUTOR_MODEL, GROQ_MODEL, GROQ_REASONING_EFFORT |
+| models/bench.py | VRAM / latency / tok/s: `single` and `pair` modes |
+| models/groq_test.py, models/groq_judge_test.py | check Groq access, model list, and token use of a Judge call |
 
-Run on Ismail's machine: agents.py (Ollama calls, Groq helper, `big_single_pass`), both Groq tests, bench.py `pair` and `single`. Only stub-tested so far: the env-var model overrides (GENERATOR_MODEL / PROSECUTOR_MODEL).
+Run on Ismail's machine: models/llm_clients.py (Ollama calls, Groq helper, `big_single_pass`), both Groq tests, models/bench.py `pair` and `single`. Only stub-tested so far: the env-var model overrides (GENERATOR_MODEL / PROSECUTOR_MODEL).
 
 ## Team
 - **Soufiane — Orchestration & Agent Logic**
@@ -288,9 +288,9 @@ Run on Ismail's machine: agents.py (Ollama calls, Groq helper, `big_single_pass`
   - Routing logic + circuit-breaker, hard stop at round 3
   - Led gold-standard curation, cleanup, and audit coordination
 - **Ismail — Infrastructure & Local Models**
-  - Local runtime via Ollama / GGUF — DONE: Mistral-7B and Qwen2.5-7B run 100% on GPU; interface in agents.py (generate / prosecute / single_pass / judge)
+  - Local runtime via Ollama / GGUF — DONE: Mistral-7B and Qwen2.5-7B run 100% on GPU; interface in models/llm_clients.py (generate / prosecute / single_pass / judge)
   - Quantization benchmark (Q4_K_M vs Q8_0) + VRAM management — VRAM question DONE (they do not fit together; swap); Q8_0 benchmark NOT started
-  - Latency / token throughput optimization — first measurements done (bench.py pair); stage-by-stage eval not implemented
+  - Latency / token throughput optimization — first measurements done (models/bench.py pair); stage-by-stage eval not implemented
   - Groq Judge access check — DONE (gpt-oss-120b works on his account)
 - **Rihab — RAG Pipeline & Embeddings**
   - FAA AD ingestion (API), regex structural chunking — next active
