@@ -92,6 +92,15 @@ JUDGE_SYSTEM = (
     'Reply ONLY with JSON: {"final_answer": "<value and unit>", "reason": "<one sentence>"}'
 )
 
+JUDGE_SYSTEM_SCRATCH = (
+    "You are the Judge in a debate about an FAA Airworthiness Directive. Use ONLY the context. "
+    "First work out the answer to the question yourself from the context, ignoring the other answers. "
+    "Only then compare it with the Generator answer and the Prosecutor critique (the critique may be empty, "
+    "wrong, or about something that is not in the answer). Your final answer is the one the context supports, "
+    "with the exact value AND unit as written in the context. "
+    'Reply ONLY with JSON: {"final_answer": "<value and unit>", "reason": "<one sentence>"}'
+)
+
 _groq_client = None
 
 
@@ -129,14 +138,15 @@ def _groq_chat(system, user):
     return None, time.time() - t0
 
 
-def judge(question, context, answer, critique):
+def judge(question, context, answer, critique, scratch=False):
     """Judge: returns (dict with final_answer/reason/judge_failed, seconds, total_tokens).
+    scratch=True: the Judge first derives the answer from the context alone, then compares.
     On rate-limit exhaustion or invalid JSON it falls back to the Generator answer, judge_failed=True."""
     user = (
         f"Context: {context[:MAX_CONTEXT_CHARS]}\n\nQuestion: {question}\n\n"
         f"Generator answer: {answer}\nProsecutor critique: {critique}"
     )
-    r, dt = _groq_chat(JUDGE_SYSTEM, user)
+    r, dt = _groq_chat(JUDGE_SYSTEM_SCRATCH if scratch else JUDGE_SYSTEM, user)
     if r is None:
         return {"final_answer": answer, "reason": "judge rate-limited", "judge_failed": True}, dt, 0
     text = (r.choices[0].message.content or "").replace("```json", "").replace("```", "").strip()

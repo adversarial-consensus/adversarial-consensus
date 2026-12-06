@@ -63,3 +63,7 @@ retrieval/chroma_db/
 # notebooks checkpoints
 .ipynb_checkpoints/
 
+results/
+*.log
+__pycache__/
+.venv/
