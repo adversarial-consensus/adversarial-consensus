@@ -1,8 +1,7 @@
-# Gold-Standard Verification Rules
+# Gold-Standard Verification Rules (ARCHIVE — reference only)
 
-You are verifying rows in a gold-standard test set (FAA Airworthiness
-Directive hallucination-detection benchmark) against their actual
-source PDFs, which are in this folder alongside the sheet.
+The gold-standard dataset (60 rows, 100% verified) is complete and no longer blocks
+anything. These rules are preserved for audit traceability.
 
 ## Non-negotiable rules
 
@@ -135,7 +134,6 @@ tests the same underlying fact as any row in Questions or Parked,
 mark it as a duplicate of that row's ID, even if the question is
 phrased differently.
 
-
 ## Column insertion safety
 
 Whenever a new column is inserted into Questions or any other tab,
@@ -153,3 +151,49 @@ manually confirmed to have no incorporated material — their
 Incorporated_By_Reference value of "None" is correct and intentional,
 not a placeholder needing a PDF check. Do not re-flag these unless
 the row's content changes.
+
+---
+
+# Python Codebase & Orchestration Rules (ACTIVE)
+
+These rules govern the debate pipeline codebase on branch `agents/debate-loop`.
+
+## 1. LLM client reuse — single source of truth
+
+- Use `models/llm_clients.py` exclusively: `_chat` (Ollama), `_groq_chat` (Groq), `MAX_CONTEXT_CHARS = 6000`.
+- No duplicate LLM clients, no hardcoded model slugs in agent wrappers.
+- All context truncation goes through `agents/_parsing.truncate_context` (boundary-aware, 6000-char cap).
+
+## 2. FSM invariants — `fsm/graph.py` must preserve
+
+- Unconditional Round 1 Judge call (coverage fix — fixes silent misses).
+- No Generator self-revision node (robustness fix — self-revision destroys correct answers).
+- Round 2 Prosecutor audits Judge's R1 `final_answer` (not Generator's).
+- `round` increments strictly inside `judge_node` (lines 154, 181) — router is read-only.
+- Hard stop at Round 2 (Round 3 JSON-parse fallback only via `judge_failed`).
+- Separate `round_1_summary` (composed from named pieces, ~450 chars) vs. immutable `context`.
+
+## 3. Anti-anchoring field order — schemas, prompts, outputs aligned
+
+- `schemas/outputs.py` field order = anti-anchoring sequence:
+  - `GeneratorOutput`: `cited_text` → `reasoning` → `answer`
+  - `ProsecutorOutput`: `fact_needed` → `is_range_type` → `range_low_found` → `range_high_found` → `cited_text` → `objection` → `reason`
+  - `JudgeOutput`: `independent_derivation` → `final_answer` → `matches_generator` → `matches_prosecutor_claim` → `reason`
+- Prompts (`prompts/*.md`) mirror this exact order in their JSON examples.
+- Plain `.format()` placeholders only — no Jinja2 `{% if %}` or `{{ }}` syntax.
+- `{context}` interpolated exactly once per prompt (no duplicate context blocks).
+
+## 4. Deterministic citation gate & aggregation
+
+- All Prosecutor objections route through `fsm/gate.py::verify_prosecutor_citation` (normalizes Unicode, checks verbatim presence, forces `objection=False` when citation missing/fabricated).
+- `fsm/aggregate.py::aggregate_debate_results` excludes `judge_failed=True` rows from resolved metrics; reports `judge_failed_count` and `judge_failed_row_ids` separately.
+
+## 5. Test split protection
+
+- Never tune prompts, run exploratory tests, or optimize on the 21-row `test` split (`Split == "test"`).
+- Dev split (39 rows) only for instrumentation and pipeline validation.
+
+## 6. Test execution
+
+- Run tests via `pytest` (e.g., `uv run --with openpyxl --with pypdf python -m pytest tests/ -v`).
+- No bare `python -c` inline scripts; write test logic to `.py` files.
