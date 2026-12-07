@@ -20,7 +20,7 @@ def mcnemar_p(b, c):
 
 
 rows = list(csv.DictReader(open(sys.argv[1], encoding="utf-8")))
-configs = [c for c in ("single", "revise", "judge", "big") if c in rows[0]]
+configs = [c for c in ("single", "revise", "judge", "judge_noprosec", "big") if c in rows[0]]
 ok = {c: {} for c in configs}
 
 for c in configs:
