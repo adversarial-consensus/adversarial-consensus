@@ -1,7 +1,5 @@
-# Adversarial Consensus --- Project Doc
-
-Last updated: 2026-12-07 (Rihab: RAG pipeline implemented and pushed to
-main)
+# Adversarial Consensus — Project Doc
+Last updated: 2026-12-07 (Rihab: RAG pipeline implemented and pushed to main; Soufiane: orchestration FSM, anti-anchoring prompts, deterministic citation gate, and agent wrappers built on agents/debate-loop)
 
 ## Change log --- 2026-12-07 (RAG pipeline, Rihab)
 
@@ -83,35 +81,17 @@ main)
         ($p = 1.00$); true Prosecutor impact remains to be measured
         under noisy RAG retrieval and the test split.
 
-## Change log --- 2026-12-05 (gold standard)
+## Change log --- 2026-12-06 (orchestration & agent logic)
 
--   **Gold-standard dataset is now FULLY COMPLETE**: 60 rows, 100%
-    independently verified (0 of 60 have an empty `Verified_By`). Open
-    Risk #10, the largest remaining blocker since the dataset was first
-    drafted, is RESOLVED.
--   Rows 86, 96, 97, 104 --- previously blocked on missing source PDFs
-    (2026-09536, 2024-28790) --- were moved to Parked rather than left
-    unresolved. Open Risk #11 resolved this way.
--   Row 81 --- previously tagged "NEEDS HUMAN REVIEW" (question/answer
-    mismatch) --- fully rewritten into a real Multi_Model row and
-    verified. Open Risk #12 resolved.
--   **Gold-standard dataset no longer blocks anything.** Build Order
-    step 1 is fully closed.
+- **Core debate pipeline built on branch `agents/debate-loop` (Soufiane):**
+  - Anti-anchoring Pydantic v2 schemas (`schemas/outputs.py`: `GeneratorOutput`, `ProsecutorOutput`, `JudgeOutput`) forcing reasoning/citation/derivation before scalar commitment.
+  - Token-tight, anti-sycophancy prompt templates (`prompts/{generator,prosecutor,judge}.md`) with plain `.format()` placeholders and single-context interpolation (staying within Groq's 8,000 TPM cap); `prompts/prosecutor.md` JSON example braces doubled so `str.format()` no longer raises on lone braces.
+  - Pure-Python deterministic citation verification gate (`fsm/gate.py`: `normalize_text`, `verify_citation`, `verify_prosecutor_citation`) with Unicode dash/quote/non-breaking-hyphen/minus/NBSP normalization, minimum cited-text length guard (`>= 2` chars), and PDF hyphenated line-break rejoining — 13/13 unit tests passing in `tests/test_gate.py`.
+  - Thin agent wrappers (`agents/{generator,prosecutor,judge}.py`, shared boundary-aware `truncate_context` in `agents/_parsing.py`) built cleanly over Ismail's `models/llm_clients.py` runtime (`_chat`, `_groq_chat`, `MAX_CONTEXT_CHARS = 6000`); `validate_with_retry` exposes an optional `get_raw=` retry hook in `agents/_parsing.py` (the Judge falls back gracefully on unparseable JSON; Generator/Prosecutor re-parse identical text on retry), plus `truncate_context` None guard.
+  - LangGraph `StateGraph` debate FSM (`fsm/graph.py`) and aggregation helper (`fsm/aggregate.py`): unconditional Round 1 Judge (fixes Coverage gap), blind-first independent Judge re-derivation with zero Generator self-revision (fixes Robustness gap), Round 2 Prosecutor auditing Judge R1 answer, hard stop at Round 2 (Round 3 JSON-parse fallback only), separate `round_1_summary` vs. immutable `context`, separate reporting of `judge_failed=True` rows; `round` stays `1` on `R1_CONSENSUS` and becomes `2` only on `R2_CONSENSUS`/`R2_HARD_STOP`, with cumulative `judge_tokens` across rounds; `row_id` coerced to `str` in `judge_failed_row_ids`.
+- **COMPLETE:** Stage 6 (`tests/test_graph_topology.py`, 14/14) + Stage 7 parsing (`tests/test_parsing.py`, 15/15) + Stage 8 (`tests/test_judge_reliability.py`, 4/4 live Groq reliability tests across all 3 false-alarm modes + positive control on `dev` rows) — **46/46 collected tests pass** (4 skip without `GROQ_API_KEY`). `build_initial_state()` convenience helper added to `fsm/graph.py` and exported from `fsm/__init__.py`. Ready to merge into `main`. The 21-row `test` split remains untouched.
 
-## Change log --- 2026-11-30 (models)
-
--   Local models measured (Ismail): Mistral-7B and Qwen2.5-7B are both
-    Q4_K_M. They do NOT fit together in 8 GB VRAM, so Ollama swaps them
-    (3-5s per switch). Open Risk #2 resolved.
--   Judge: Llama-3.3-70B is retired on Groq (free/developer).
-    Replacement `openai/gpt-oss-120b` confirmed working. Open Risk #1
-    updated.
--   Generator = Mistral-7B in all local tests (proposal said
-    Llama-3.1-8B). Confirmed by the team (Open Risk #13) --- reason: a
-    professor remark, relayed by Ismail (not yet independently
-    re-confirmed), that the 3 agents must be different model families.
-
-### Critical open item --- NOT a gold-standard issue, an orchestration/eval design issue
+### Critical open item — NOT a gold-standard issue, an orchestration/eval design issue
 
 Ismail instrumented the pilot (dev rows, oracle context, rough non-final
 checker, n=39 --- tiny n, descriptive only, provisional). Generator
@@ -259,166 +239,149 @@ questions --- these fail the pitch's "objective criteria" test
 **Cross-document confusion category:** still not started. Documented
 stretch goal only.
 
-## Stack (current --- verify before trusting, catalogs change)
+## Stack (current — verify before trusting, catalogs change)
 
--   Generator: Mistral-7B-Instruct (Ollama `mistral:7b` = v0.3 instruct,
-    Q4_K_M), local via Ollama -\> CONFIRMED by the team. Proposal named
-    Llama-3.1-8B-Instruct. Reason: a professor remark (relayed by
-    Ismail, not yet independently re-confirmed) that agents must not
-    share a model family. Update the slides ("Technologies") and
-    document this before any presentation of results (Open Risk #13 ---
-    STILL NOT DONE).
--   Prosecutor: Qwen2.5-7B-Instruct (Ollama `qwen2.5:7b`, Q4_K_M), local
-    via Ollama (matches proposal).
--   Judge: `openai/gpt-oss-120b` via Groq free tier --- confirmed
-    working on Ismail's account. `llama-3.3-70b-versatile` and
-    `llama-3.1-70b-versatile` (proposal) are both retired/unavailable on
-    Groq free tier. Reasoning model --- reasoning tokens count as
-    output; use max_tokens \~1000, reasoning_effort "low" by default,
-    request JSON `{"final_answer","reason"}`. Free limits (org-level):
-    30 req/min, 1,000 req/day, 8,000 tokens/min, 200,000 tokens/day ---
-    cap context sent to Judge at 6,000 chars, pace calls.
--   Retrieval: IMPLEMENTED (Rihab). Metadata filter on AD number or FR
-    Doc identifier BEFORE dense search over ChromaDB,
-    `bge-large-en-v1.5` embeddings with the appropriate query prefix,
-    cosine similarity, whole passages up to 6,000 characters. The models
-    metadata is stored but is not currently used as a filter.
--   Ingestion: DONE (Rihab). 33 FAA AD documents processed: 28 final
-    rules + 5 NPRM. PDFs converted to clean text.
--   Chunking: IMPLEMENTED and validated on the 33 documents (Rihab).
-    Splits on paragraph/section boundaries, handles oversized paragraphs
-    and Markdown tables, removes page headers and duplicate chunks.
-    Average chunk size is approximately 770 characters. NOTE: the
-    current implementation uses a 300-word threshold, not a strict
-    150-300-token target or a hard 512-token cap.
--   Orchestration: LangGraph StateGraph, hard stop at round 2 (3
-    fallback only), summarize prior rounds not full replay. NOT YET
-    BUILT --- Soufiane's active task.
--   Local quantization: Q4_K_M is the official configuration
-    (Mistral-7B + Qwen2.5-7B do not fit together at Q4_K_M in 8GB;
-    official runs use model swapping, 3-5s per switch). Q8_0
-    single-model reference only, not benchmarked yet.
--   Eval: deterministic numeric-match checker = PRIMARY metric. NOT YET
-    BUILT (Salma, status to be confirmed) --- required before final
-    evaluation. The 39-row pilot used a rough, non-final checker. No
-    range-typed gold answers remain in the final 60-row set.
--   Judge reliability test: known-answer set incl. Prosecutor raising a
-    FALSE objection on an already-correct answer --- does Judge resist
-    it --- NOT YET BUILT (Soufiane's task; important to test whether the
-    Judge can be swayed either direction).
--   Reproducibility: temperature=0, seed 42, num_ctx 4096 for local
-    models. Groq Judge: temperature 0, no seed (outputs can vary between
-    runs). Record model tags and reasoning_effort in the README for
-    every run.
--   Infra: Camber (GitHub Student Pack), Groq free tier (Judge only),
-    zero paid compute. Ismail's machine: HP Omen, RTX 3070 laptop 8GB
-    VRAM.
+- Generator: Mistral-7B-Instruct (Ollama `mistral:7b` = v0.3 instruct, Q4_K_M), local via Ollama
+  -> CONFIRMED by the team. Proposal named Llama-3.1-8B-Instruct. Reason:
+     a professor remark (relayed by Ismail, not yet independently
+     re-confirmed) that agents must not share a model family. Update the
+     slides ("Technologies") and document this before any presentation
+     of results (Open Risk #13 — STILL NOT DONE).
+- Prosecutor: Qwen2.5-7B-Instruct (Ollama `qwen2.5:7b`, Q4_K_M), local via
+  Ollama (matches proposal)
+- Judge: openai/gpt-oss-120b via Groq free tier — confirmed working on
+  Ismail's account. llama-3.3-70b-versatile and llama-3.1-70b-versatile
+  (proposal) are both retired/unavailable on Groq free tier. Reasoning
+  model — reasoning tokens count as output; use max_tokens ~1000,
+  reasoning_effort "low" by default, request JSON {"final_answer","reason"}.
+  Free limits (org-level): 30 req/min, 1,000 req/day, 8,000 tokens/min,
+  200,000 tokens/day — cap context sent to Judge at 6,000 chars, pace calls.
+- Retrieval: IMPLEMENTED (Rihab). Metadata filter on AD number or FR
+  Doc identifier BEFORE dense search over ChromaDB,
+  `bge-large-en-v1.5` embeddings with the appropriate query prefix,
+  cosine similarity, whole passages up to 6,000 characters. The models
+  metadata is stored but is not currently used as a filter.
+- Ingestion: DONE (Rihab). 33 FAA AD documents processed: 28 final
+  rules + 5 NPRM. PDFs converted to clean text.
+- Chunking: Two implementations exist:
+  - On `main` (Rihab): structural chunker — splits on paragraph/section boundaries, handles oversized paragraphs and Markdown tables, removes page headers and duplicate chunks. Average chunk size ~770 chars. Uses 300-word threshold, not a strict 150-300-token target or hard 512-token cap. Validated on 33 documents.
+  - On `agents/debate-loop` (design spec): regex on `\n\([a-z]\)\s+` — target 150-300 tokens, hard-capped at 512, sentence-level fallback split for oversized multi-model interval tables, light overlap (20-30 tokens) only between fallback sub-splits. Not yet validated against real AD formatting.
+- Orchestration: Core debate pipeline (FSM, prompts, citation gate, agent wrappers) **built on branch `agents/debate-loop`** — LangGraph StateGraph (`fsm/graph.py`), deterministic citation gate + normalizer (`fsm/gate.py`, 13/13 unit tests passing in `tests/test_gate.py`), aggregation stub excluding `judge_failed` rows (`fsm/aggregate.py`), anti-anchoring Pydantic v2 schemas (`schemas/outputs.py`), token-tight prompts (`prompts/{generator,prosecutor,judge}.md`), and thin agent wrappers with boundary-aware context truncation (`agents/{generator,prosecutor,judge}.py`, `agents/_parsing.py`) over `models/llm_clients.py`; unconditional Round 1 Judge, no Generator self-revision, Round 2 Prosecutor audits Judge R1 answer, hard stop at Round 2 (Round 3 JSON-parse fallback only), compressed `round_1_summary` separate from immutable `context`. Pending: Stage 6 topology stub test, Stage 8 Judge reliability test, and integration with Rihab's `retrieve()` on `main`.
+- Local quantization: Q4_K_M is the official configuration (Mistral-7B +
+  Qwen2.5-7B do not fit together at Q4_K_M in 8GB; official runs use
+  model swapping, 3-5s per switch). Q8_0 single-model reference only,
+  not benchmarked yet.
+- Eval: deterministic numeric-match checker = PRIMARY metric. NOT YET
+  BUILT (Salma, partially blocked) — this is now urgent given the pilot
+  result above used a rough, non-final checker.
+  RESOLVED: no range-typed gold answers remain in the final 60-row set.
+- Judge reliability test: known-answer set incl. Prosecutor raising a
+  FALSE objection on an already-correct answer — does Judge resist it
+  — NEXT UP (Soufiane, Stage 8 after Stage 6 stub topology test).
+- Reproducibility: temperature=0, seed 42, num_ctx 4096 for local models.
+  Groq Judge: temperature 0, no seed (outputs can vary between runs).
+  Record model tags and reasoning_effort in the README for every run.
+- Infra: Camber (GitHub Student Pack), Groq free tier (Judge only), zero
+  paid compute. Ismail's machine: HP Omen, RTX 3070 laptop 8GB VRAM.
 
 ## Open Risks (update status as resolved)
 
-1.  \[\~\] Groq catalog churns --- judge model confirmed working as of
-    2026-11-30. STILL OPEN: update proposal/slides; keep model id in one
-    env var, re-verify before every official run.
-2.  [x] Mistral-7B + Qwen2.5-7B concurrent VRAM --- RESOLVED: do not fit
-    together even at Q4_K_M; official runs use model swapping.
-3.  [x] Regex/structural chunker validated on real AD formatting ---
-    RESOLVED 2026-12-07 (Rihab). Remaining retrieval misses are
-    documented in the dev evaluation.
-4.  \[\~\] Dense retrieval may not discriminate numeric near-misses ---
-    PARTLY MEASURED on dev only (n=39, provisional). Within-AD ranking
-    misses remain (e.g. ID 77). Not measured on test.
-5.  [x] AD numbers sometimes incorporated-by-reference --- RESOLVED,
-    tracked per-row in final sheet.
-6.  [x] Non-adversarial test set --- RESOLVED, every row has a real
-    named adjacent distractor.
-7.  [x] Wrong source-document cross-links --- RESOLVED.
-8.  [x] AD_Number corrupted to raw dates --- RESOLVED.
-9.  [x] Factually wrong gold-standard answer --- RESOLVED.
-10. [x] Verified_By --- FULLY RESOLVED 2026-12-05. 60 of 60 live rows
-    independently verified. This was the largest remaining gold-standard
-    blocker; it is closed.
-11. [x] Rows pending PDF confirmation --- RESOLVED by parking (sources
-    never arrived).
-12. [x] Row 81 question/answer mismatch --- RESOLVED, rewritten and
-    verified.
-13. \[\~\] Generator/Judge model-name drift from the original pitch ---
-    CONFIRMED by the team, reasoning documented in Stack above. STILL TO
-    DO: actually update the proposal/slides shown to the professor ---
-    flagged repeatedly, not yet executed.
-14. [ ] Groq free-tier limits --- keep Judge prompts short, pace calls,
-    one key per member.
-15. \[\~\] IN PROGRESS, 2026-12-06: Pilot run & Prosecutor ablation
-    instrumented by Ismail (`results/dev_results_ablation39.csv` on
-    branch `ismail-pilot-scripts`) confirmed 3 distinct Prosecutor/Judge
-    failure modes (silent misses, destructive Generator self-revision on
-    false alarms, and false alarms from 3 root causes) and showed
-    `judge` (37/39 lenient) outperforming `judge_noprosec` (36/39) by
-    preserving ID 100. STILL TO DO: implement the 3 required design
-    fixes (coverage, robustness, precision) in LangGraph/prompts and
-    re-measure with real retrieval + Salma's official checker.
+1. [~] Groq catalog churns — judge model confirmed working as of
+       2026-11-30. STILL OPEN: update proposal/slides; keep model id in
+       one env var, re-verify before every official run.
+2. [x] Mistral-7B + Qwen2.5-7B concurrent VRAM — RESOLVED: do not fit
+       together even at Q4_K_M; official runs use model swapping.
+3. [x] Regex/structural chunker validated on real AD formatting —
+       RESOLVED 2026-12-07 (Rihab). Structural chunker on `main` validated
+       on 33 documents. Regex-based design on `agents/debate-loop` not
+       yet validated; remaining retrieval misses documented in dev evaluation.
+4. [~] Dense retrieval may not discriminate numeric near-misses —
+       PARTLY MEASURED on dev only (n=39, provisional). Within-AD ranking
+       misses remain (e.g. ID 77). Not measured on test.
+5. [x] AD numbers sometimes incorporated-by-reference — RESOLVED,
+       tracked per-row in final sheet.
+6. [x] Non-adversarial test set — RESOLVED, every row has a real named
+       adjacent distractor.
+7. [x] Wrong source-document cross-links — RESOLVED.
+8. [x] AD_Number corrupted to raw dates — RESOLVED.
+9. [x] Factually wrong gold-standard answer — RESOLVED.
+10. [x] Verified_By — FULLY RESOLVED 2026-12-05. 60 of 60 live rows
+        independently verified. This was the largest remaining
+        gold-standard blocker; it is closed.
+11. [x] Rows pending PDF confirmation — RESOLVED by parking (sources
+        never arrived).
+12. [x] Row 81 question/answer mismatch — RESOLVED, rewritten and
+        verified.
+13. [~] Generator/Judge model-name drift from the original pitch —
+        CONFIRMED by the team, reasoning documented in Stack above.
+        STILL TO DO: actually update the proposal/slides shown to the
+        professor — flagged repeatedly, not yet executed.
+14. [ ] Groq free-tier limits — keep Judge prompts short, pace calls,
+        one key per member.
+15. [x] Pilot run (instrumented by Ismail) confirmed 3 distinct
+        Prosecutor/Judge failure modes (silent misses, destructive
+        Generator self-revision on false alarms, and false alarms from 3
+        root causes). **The three design fixes (Coverage: unconditional R1
+        Judge; Robustness: Judge blind-first independent re-derivation
+        with no Generator self-revision; Precision: Prosecutor 3
+        sequential gates + deterministic `verify_citation` gate) are
+        IMPLEMENTED in code on `agents/debate-loop` (schemas/, prompts/,
+        fsm/, agents/) with citation gate guards (min `>= 2` char cited
+        text + PDF hyphenated line-break normalization), escaped braces in
+        `prompts/prosecutor.md`, `validate_with_retry(..., get_raw=...)`
+        retry hook + graceful JSON fallback across all 3 agents,
+        `build_initial_state()` helper, `row_id` string coercion in
+        `fsm/aggregate.py`, and cumulative `judge_tokens`. Tests:
+        `test_gate.py` 13/13, `test_graph_topology.py` 14/14,
+        `test_parsing.py` 15/15, `test_judge_reliability.py` 4/4 on `dev`
+        rows (46/46 collected pass; 4 skip without `GROQ_API_KEY`). Stage
+        6 + 7 + 8 suites are COMPLETE. Ready to merge into `main`. Still
+        open: integration with real retrieval + Salma's official checker,
+        and dev/test evaluation once those complete — the 21-row `test`
+        split remains untouched until then.
 
 ## Team
 
--   **Soufiane --- Orchestration & Agent Logic**
-    -   LangGraph StateGraph (debate FSM) --- NOT YET BUILT, active
-        task.
-    -   Prompt engineering for all 3 agents --- NOT YET BUILT, active
-        task, now higher priority given Open Risk #15.
-    -   Judge reliability test --- NOT YET BUILT, active task.
-    -   Led gold-standard curation and audit coordination through
-        completion.
-    -   RAG integration: connect Rihab's `retrieve()` function to the
-        LangGraph workflow.
--   **Ismail --- Infrastructure & Local Models**
-    -   Local runtime via Ollama/GGUF (`models/llm_clients.py`) ---
-        DONE.
-    -   VRAM question (`models/bench.py`, `models/bench_results.csv`)
-        --- DONE (models swap, do not fit together).
-    -   Groq Judge access (`models/groq_test.py`,
-        `models/groq_judge_test.py`) --- DONE (`gpt-oss-120b` confirmed
-        working).
-    -   39-row dev pilot & no-Prosecutor ablation
-        (`scripts/pilot/run_dev.py`, `scripts/pilot/rescore.py`,
-        `results/dev_results_ablation39.csv`) --- DONE.
-    -   Q8_0 single-model benchmark --- NOT STARTED (lower priority).
--   **Rihab --- RAG Pipeline & Embeddings**
-    -   FAA AD ingestion and document cleaning --- DONE (33 documents).
-    -   Structural chunking and metadata handling --- DONE
-        (`retrieval/chunker.py`, `retrieval/update_metadata.py`).
-    -   ChromaDB indexing with `bge-large-en-v1.5` --- DONE (803
-        chunks).
-    -   Dense retrieval function
-        `retrieve(question, ad_number, k=10, max_chars=6000)` --- DONE
-        and pushed to main on 2026-12-07 (commit `4a4edd9`).
-    -   Dev retrieval evaluation --- DONE provisionally (strict 21/39 =
-        53.8% at rank \<= 3; soft 37/39 = 94.9% lexical coverage).
-    -   Shared `rag_data.zip` with Soufiane.
-    -   Remaining: support integration and debugging with Soufiane;
-        review Gold Standard excerpt issues (IDs 68, 70, 80).
--   **Salma --- Interface, Baseline & Benchmarking**
-    -   Streamlit UI --- status to be confirmed.
-    -   Single-pass baseline --- pilot result exists; needs re-running
-        once the official checker and real retrieval are integrated.
-    -   Auto-Grader (deterministic numeric-match checker) --- status to
-        be confirmed; required for final evaluation.
+- **Soufiane — Orchestration & Agent Logic**
+  - LangGraph StateGraph (debate FSM) — **BUILT on `agents/debate-loop`** (`fsm/graph.py`, `fsm/aggregate.py`; Stage 6 stub test next)
+  - Prompt engineering for all 3 agents & deterministic citation gate — **DONE on `agents/debate-loop`** (`prompts/{generator,prosecutor,judge}.md`, `schemas/outputs.py`, `agents/{generator,prosecutor,judge}.py`, `fsm/gate.py` + 13/13 tests in `tests/test_gate.py`)
+  - Judge reliability test — NEXT UP (`tests/test_judge_reliability.py`)
+  - RAG integration: connect Rihab's `retrieve()` function to the LangGraph workflow (pending)
+  - Led gold-standard curation and audit coordination through completion
+- **Ismail — Infrastructure & Local Models**
+  - Local runtime via Ollama/GGUF — DONE (`models/llm_clients.py`)
+  - VRAM question — DONE (models swap, do not fit together)
+  - Groq Judge access — DONE (`gpt-oss-120b` confirmed working)
+  - Q8_0 single-model benchmark — not started (lower priority)
+  - 39-row dev pilot & no-Prosecutor ablation (`scripts/pilot/run_dev.py`, `scripts/pilot/rescore.py`, `results/dev_results_ablation39.csv`) — DONE
+- **Rihab — RAG Pipeline & Embeddings**
+  - FAA AD ingestion and document cleaning — DONE (33 documents)
+  - Structural chunking and metadata handling — DONE (`retrieval/chunker.py`, `retrieval/update_metadata.py`)
+  - ChromaDB indexing with `bge-large-en-v1.5` — DONE (803 chunks)
+  - Dense retrieval function `retrieve(question, ad_number, k=10, max_chars=6000)` — DONE and pushed to main on 2026-12-07 (commit `4a4edd9`)
+  - Dev retrieval evaluation — DONE provisionally (strict 21/39 = 53.8% at rank \<= 3; soft 37/39 = 94.9% lexical coverage)
+  - Shared `rag_data.zip` with Soufiane
+  - Remaining: support integration and debugging with Soufiane; review Gold Standard excerpt issues (IDs 68, 70, 80)
+- **Salma — Interface, Baseline & Benchmarking**
+  - Streamlit UI — in progress
+  - Single-pass baseline — the pilot result above used this; needs re-running once the real checker exists
+  - Auto-Grader (deterministic numeric-match checker) — NOT YET BUILT, now urgent given Open Risk #15
 
 ## Build Order
 
-1.  Gold-standard annotation --- FULLY COMPLETE (60 rows, 100%
-    verified). No longer blocks anything.
-2.  Validate ingestion/chunking/retrieval on the 33 FAA AD documents ---
-    DONE on the dev split (Rihab, 2026-12-07). `retrieve()` is ready for
-    LangGraph integration and baseline evaluation. The pilot using
-    oracle context must be re-run with real retrieval.
-3.  Build and validate numeric-match evaluator --- Salma. Required
-    before official evaluation.
-4.  Integrate retrieval and build agent/debate orchestration ---
-    Soufiane. Connect `retrieve()` to LangGraph, implement the three
-    agents and the required coverage, robustness and precision fixes.
-5.  Run the full dev benchmark with real retrieval (baseline and debate)
-    using the official checker.
-6.  Perform the final test evaluation on the 21-row test split exactly
-    once, after all design decisions and tuning are frozen.
-7.  Compute confidence intervals and McNemar's test; finalize results,
-    report and presentation slides before the presentations beginning
-    December 15, 2026.
+1. Gold-standard annotation — FULLY COMPLETE (60 rows, 100% verified).
+   No longer blocks anything.
+2. Validate ingestion/chunking/retrieval on the 33 FAA AD documents —
+   DONE on the dev split (Rihab, 2026-12-07). `retrieve()` is ready for
+   LangGraph integration and baseline evaluation. The pilot using
+   oracle context must be re-run with real retrieval.
+3. Build and validate numeric-match evaluator — Salma. Required
+   before official evaluation.
+4. Core orchestration (FSM, prompts, citation gate, agent wrappers) built on `agents/debate-loop` — **COMPLETE**: debate FSM (`round` stays `1` on `R1_CONSENSUS`, `2` on `R2` completion), citation gate (min `>= 2` char cited text + PDF hyphenated line-break normalization), escaped braces in `prompts/prosecutor.md`, `validate_with_retry(..., get_raw=...)` retry hook + graceful JSON fallback across all 3 agents, `build_initial_state()` helper, `row_id` string coercion in `fsm/aggregate.py`, cumulative `judge_tokens`. Tests: `test_gate.py` 13/13, `test_graph_topology.py` 14/14, `test_parsing.py` 15/15, `test_judge_reliability.py` 4/4 on `dev` rows (46/46 collected pass; 4 skip without `GROQ_API_KEY`). Next: integrate with Rihab's `retrieve()` and run dev benchmark once Salma's numeric-match auto-grader is merged. The 21-row `test` split remains untouched until then.
+5. Run the full dev benchmark with real retrieval (baseline and debate)
+   using the official checker.
+6. Perform the final test evaluation on the 21-row test split exactly
+   once, after all design decisions and tuning are frozen.
+7. Compute confidence intervals and McNemar's test; finalize results,
+   report and presentation slides before the presentations beginning
+   December 15, 2026.

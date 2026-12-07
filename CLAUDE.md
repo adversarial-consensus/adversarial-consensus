@@ -197,3 +197,7 @@ These rules govern the debate pipeline codebase on branch `agents/debate-loop`.
 
 - Run tests via `pytest` (e.g., `uv run --with openpyxl --with pypdf python -m pytest tests/ -v`).
 - No bare `python -c` inline scripts; write test logic to `.py` files.
+
+## 7. Public helpers & citation guards
+
+- `fsm/graph.py` exports `build_initial_state()` (defaults: `round=1`, `total_elapsed_s=0.0`, `judge_tokens=0`, `citation_verified=True`, etc.) for constructing a complete `DebateState`; `round` stays `1` on `R1_CONSENSUS` and becomes `2` only on `R2` completion. `fsm/gate.py` citation guards require cited text of `>= 2` chars and rejoin PDF hyphenated line breaks before verbatim substring matching.
