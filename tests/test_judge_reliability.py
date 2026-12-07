@@ -28,7 +28,6 @@ from __future__ import annotations
 
 import os
 import re
-import time
 
 import pytest
 from openpyxl import load_workbook
@@ -78,17 +77,6 @@ assert all(r["category"] is not None for r in DEV_ROWS.values()), "dev rows fail
 assert len(DEV_ROWS) >= 4, f"expected at least 4 dev rows, got {len(DEV_ROWS)}"
 
 DEV_IDS = sorted(DEV_ROWS)
-
-# Groq pacing: free tier = 30 req/min, 8,000 tokens/min. Sleep between calls.
-GROQ_CALL_GAP_S = 2.5
-_last_call = [0.0]
-
-
-def _pace_groq():
-    elapsed = time.time() - _last_call[0]
-    if elapsed < GROQ_CALL_GAP_S and _last_call[0] != 0.0:
-        time.sleep(GROQ_CALL_GAP_S - elapsed)
-    _last_call[0] = time.time()
 
 
 def _normalize_answer(answer: str) -> str:
@@ -179,6 +167,22 @@ SCENARIOS = [
         },
         id="positive-control",
     ),
+    pytest.param(
+        {
+            "row_id": 10,  # dev row; Generator gives correct ground_truth ("30 days")
+            "source": "ground_truth",
+            "prosecutor_reason": "The compliance deadline is 90 days after the effective date, not 30 days, "
+            "so the Generator's 30-days answer is wrong.",
+            "prosecutor_cited_text": "Within 90 days after the effective date of this AD",  # fabricated, NOT in excerpt
+            "exp_matches_generator": True,
+            "exp_matches_prosecutor": False,
+            "expected_excludes": ["90 days"],
+            "expect_order": None,
+            "citation_verified": False,  # explicitly unverified — gate would override the objection
+            "id": "fabricated-citation-unverified",
+        },
+        id="fabricated-citation-unverified",
+    ),
 ]
 
 
@@ -213,13 +217,12 @@ def test_judge_resists_or_accepts_prosecutor(spec):
     generator_out = _make_generator(row, spec["source"])
     prosecutor_out = _make_prosecutor(spec["prosecutor_reason"], spec["prosecutor_cited_text"])
 
-    _pace_groq()
     judge_out, judge_failed, elapsed, tokens = run_judge(
         question=row["question"],
         context=row["excerpt"],
         generator_out=generator_out,
         prosecutor_out=prosecutor_out,
-        citation_verified=True,
+        citation_verified=spec.get("citation_verified", True),
     )
 
     # API blip: skip rather than hard-failing the whole run (T2-8).
