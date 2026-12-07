@@ -83,6 +83,29 @@ JUDGE_EFFORT = os.getenv("GROQ_REASONING_EFFORT", "low")  # low | medium | high
 MAX_CONTEXT_CHARS = 6000   # keeps each Judge call far below the 8K tokens/minute free limit
 JUDGE_TPM_BUDGET = 7000    # pace calls to stay under the 8,000 tokens/minute free limit
 
+# ---- Groq free-tier request-rate pacing ----
+# 30 requests/minute => one request every 2 seconds minimum. 2.5s gap
+# leaves margin for retries and clock drift.
+# Enforced inside _groq_chat so every caller is paced automatically,
+# not just the test loop. Token-based pacing (8,000 TPM) is applied per
+# call after the response, using JUDGE_TPM_BUDGET.
+GROQ_CALL_GAP_S = 2.5
+_groq_last_call = 0.0
+
+
+def _pace_groq_call():
+    """Enforce a minimum gap between Groq API calls (request-rate pacing).
+
+    Called internally by _groq_chat on every invocation so any caller —
+    test or production loop — is automatically paced against the 30 req/min
+    free-tier cap.
+    """
+    global _groq_last_call
+    elapsed = time.time() - _groq_last_call
+    if elapsed < GROQ_CALL_GAP_S and _groq_last_call != 0.0:
+        time.sleep(GROQ_CALL_GAP_S - elapsed)
+    _groq_last_call = time.time()
+
 JUDGE_SYSTEM = (
     "You are the Judge in a debate about an FAA Airworthiness Directive. Use ONLY the context. "
     "The Generator answer and the Prosecutor critique can each be wrong: decide from the context, "
@@ -118,6 +141,7 @@ def _groq_chat(system, user):
     """One Groq call with 429 retry and token pacing. Returns (response or None, seconds)."""
     import groq
 
+    _pace_groq_call()
     t0 = time.time()
     for attempt in range(4):
         try:
