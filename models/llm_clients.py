@@ -9,8 +9,6 @@ import json
 import os
 import time
 
-import ollama
-
 # ---- Config (record this in the README for reproducibility) ----
 GENERATOR_MODEL = os.getenv("GENERATOR_MODEL", "mistral:7b")
 PROSECUTOR_MODEL = os.getenv("PROSECUTOR_MODEL", "qwen2.5:7b")
@@ -35,6 +33,7 @@ PROS_SYSTEM = (
 
 
 def _chat(model, system, user, as_json=False):
+    import ollama  # lazy import so local-only use needs no ollama
     kwargs = {"format": "json"} if as_json else {}
     t0 = time.time()
     r = ollama.chat(
