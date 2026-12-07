@@ -88,11 +88,12 @@ def main():
     use_judge = "judge" in flags
     use_big = "big" in flags
     judge_all = "judge-all" in flags
+    no_prosec = "no-prosec" in flags
     scratch = "scratch" in flags
     rows = load_dev(path)[:n]
     print(f"Running {len(rows)} DEV rows{' with Judge' if use_judge else ''}{' on every row' if use_judge and judge_all else ''}{' (scratch prompt)' if use_judge and scratch else ''}\n")
 
-    names = ["single", "revise"] + (["judge"] if use_judge else []) + (["big"] if use_big else [])
+    names = ["single", "revise"] + (["judge"] if use_judge else []) + (["judge_noprosec"] if no_prosec else []) + (["big"] if use_big else [])
     strict = {k: 0 for k in names}
     lenient = {k: 0 for k in names}
     judge_tokens = 0
@@ -118,6 +119,10 @@ def main():
             status = "disputed"
             answers["revise"], _ = generate(q, ctx, feedback=critique)
         if use_judge:
+            if no_prosec:
+                j_np, _, tok = judge(q, ctx, a1, "", scratch=scratch)
+                judge_tokens += tok
+                answers["judge_noprosec"] = j_np["final_answer"]
             if agreed and not judge_all:
                 answers["judge"] = a1                      # Judge not called when the Prosecutor is silent
             else:
