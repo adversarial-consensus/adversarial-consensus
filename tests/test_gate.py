@@ -181,3 +181,44 @@ class TestVerifyProsecutorCitation:
         assert verified is False
         assert result.objection is False
         assert "GATE_OVERRIDDEN" in result.reason
+
+    def test_spaced_numeric_range_still_matches(self):
+        """A spaced numeric range ("500 - 600 flight hours") appearing identically in
+        both cited_text and context still verifies after normalization: both sides get
+        the same ``-\\s+`` -> ``-`` transformation, so the substring relationship holds."""
+        prosecutor_out = ProsecutorOutput(
+            fact_needed="inspection interval range",
+            is_range_type=True,
+            range_low_found="500",
+            range_high_found="600",
+            cited_text="500 - 600 flight hours",
+            objection=True,
+            reason="Generator cited the wrong bound of the stated range",
+        )
+        context = "Inspection interval is 500 - 600 flight hours for Model A."
+
+        result, verified = verify_prosecutor_citation(prosecutor_out, context)
+
+        assert verified is True
+        assert result.objection is True
+
+    def test_dash_linebreak_rejoin_is_same_on_both_sides(self):
+        """The PDF line-break rejoin transform applies identically to cited_text and
+        context, so a dash-hyphenated phrase across a line break still matches when
+        both sides contain the same transform."""
+        prosecutor_out = ProsecutorOutput(
+            fact_needed="compliance interval",
+            is_range_type=False,
+            range_low_found=None,
+            range_high_found=None,
+            cited_text="time-in-service",
+            objection=True,
+            reason="Generator said flight hours but context says time-in-service",
+        )
+        # Context simulates a PDF line break inside the hyphenated term
+        context = "The AD requires inspection every time-in-\nservice for Model A."
+
+        result, verified = verify_prosecutor_citation(prosecutor_out, context)
+
+        assert verified is True
+        assert result.objection is True
