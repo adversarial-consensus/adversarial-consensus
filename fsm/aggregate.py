@@ -16,6 +16,7 @@ class AggregateReport(TypedDict):
     resolved_count: int
     matches_generator_rate: float
     matches_prosecutor_claim_rate: float
+    generator_citation_verified_rate: float
     unresolved_disagreement_count: int
 
 
@@ -41,6 +42,7 @@ def aggregate_debate_results(states: list[DebateState]) -> AggregateReport:
             "resolved_count": 0,
             "matches_generator_rate": 0.0,
             "matches_prosecutor_claim_rate": 0.0,
+            "generator_citation_verified_rate": 0.0,
             "unresolved_disagreement_count": 0,
         }
 
@@ -57,6 +59,7 @@ def aggregate_debate_results(states: list[DebateState]) -> AggregateReport:
             "resolved_count": 0,
             "matches_generator_rate": 0.0,
             "matches_prosecutor_claim_rate": 0.0,
+            "generator_citation_verified_rate": 0.0,
             "unresolved_disagreement_count": 0,
         }
 
@@ -68,6 +71,7 @@ def aggregate_debate_results(states: list[DebateState]) -> AggregateReport:
         for s in judge_ok
         if s.get("judge_out") and s["judge_out"].matches_prosecutor_claim
     )
+    citations_verified = sum(1 for s in judge_ok if s.get("generator_citation_verified"))
     unresolved = sum(1 for s in judge_ok if s.get("unresolved_disagreement", False))
 
     return {
@@ -76,5 +80,6 @@ def aggregate_debate_results(states: list[DebateState]) -> AggregateReport:
         "resolved_count": total_ok,
         "matches_generator_rate": matches_gen / total_ok if total_ok else 0.0,
         "matches_prosecutor_claim_rate": matches_pros / total_ok if total_ok else 0.0,
+        "generator_citation_verified_rate": citations_verified / total_ok if total_ok else 0.0,
         "unresolved_disagreement_count": unresolved,
     }
