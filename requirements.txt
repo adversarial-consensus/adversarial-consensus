@@ -1,2 +1,7 @@
 ollama
 groq
+
+chromadb
+sentence-transformers
+pandas
+openpyxl
