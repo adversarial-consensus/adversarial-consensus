@@ -1,16 +1,28 @@
 # Adversarial Consensus — Project Doc
-Last updated: 2026-12-05 (gold-standard dataset: FULLY COMPLETE, verified)
+Last updated: 2026-12-06 (Ismail: 39-row dev pilot & no-Prosecutor ablation)
 
-## Change log — 2026-11-30 (models)
-- Local models measured (Ismail): Mistral-7B and Qwen2.5-7B are both Q4_K_M. They do NOT fit together in 8 GB VRAM, so Ollama swaps them (3-5s per switch). Open Risk #2 resolved.
-- Judge: Llama-3.3-70B is retired on Groq (free/developer). Replacement openai/gpt-oss-120b confirmed working. Open Risk #1 updated.
-- Generator = Mistral-7B in all local tests (proposal said Llama-3.1-8B). Confirmed by the team (Open Risk #13) — reason: a professor remark, relayed by Ismail (not yet independently re-confirmed), that the 3 agents must be different model families.
+## Change log — 2026-12-06 (pilot & ablation)
+- **Full 39-row dev pilot & Prosecutor ablation run (Ismail):** Executed single-pass same-checker comparison (`scripts/pilot/run_dev.py`, `scripts/pilot/rescore.py`, results saved in `results/dev_results_ablation39.csv` on branch `ismail-pilot-scripts`) across `single`, `revise`, `judge` (full debate with Prosecutor), and `judge_noprosec` (Judge reviewing `single` with zero Prosecutor critique).
+- **Results (n=39 dev rows, oracle context, provisional rough checker):**
+  - `single` (Mistral-7B alone): strict **28/39** (71.8%), lenient **36/39** (92.3%).
+  - `revise` (Generator self-revision from Prosecutor feedback): strict **26/39** (66.7%), lenient **34/39** (87.2%) — McNemar vs `single`: better 1, worse 3 ($p = 0.62$).
+  - `judge` (Full debate: Generator + Prosecutor + Judge): strict **30/39** (76.9%), lenient **37/39** (94.9%) — McNemar vs `single`: better 2, worse 1 ($p = 1.00$).
+  - `judge_noprosec` (Generator + Judge alone, no Prosecutor): strict **29/39** (74.4%), lenient **36/39** (92.3%) — McNemar vs `single`: better 2, worse 2 ($p = 1.00$).
+- **Key ablation findings:**
+  - Judge-alone (`judge_noprosec`) independently fixes silent-miss errors (ID 60) and Generator errors (ID 58), but flipped a previously-correct answer on ID 100 (`"No tolerance allowed."` $\rightarrow$ `"0%"`). With the Prosecutor confirming `AGREE` (`judge`), ID 100 stayed correct (`"no tolerance"`), giving full debate a +1 row edge (`37/39` vs `36/39` lenient; `30/39` vs `29/39` strict).
+  - Prosecutor generated 5/36 false alarms (IDs 24, 50, 53, 54, 80); `revise` degraded 3/5 correct answers (`34/39`), whereas `judge` rejected 5/5 false alarms.
+  - Because `single` already achieves 36/39 on oracle excerpts (ceiling effect), McNemar $p$-values are non-significant ($p = 1.00$); true Prosecutor impact remains to be measured under noisy RAG retrieval and the test split.
 
 ## Change log — 2026-12-05 (gold standard)
 - **Gold-standard dataset is now FULLY COMPLETE**: 60 rows, 100% independently verified (0 of 60 have an empty Verified_By). Open Risk #10, the largest remaining blocker since the dataset was first drafted, is RESOLVED.
 - Rows 86, 96, 97, 104 — previously blocked on missing source PDFs (2026-09536, 2024-28790) — were moved to Parked rather than left unresolved. Open Risk #11 resolved this way.
 - Row 81 — previously tagged "NEEDS HUMAN REVIEW" (question/answer mismatch) — fully rewritten into a real Multi_Model row and verified. Open Risk #12 resolved.
 - **Gold-standard dataset no longer blocks anything.** Build Order step 1 is fully closed.
+
+## Change log — 2026-11-30 (models)
+- Local models measured (Ismail): Mistral-7B and Qwen2.5-7B are both Q4_K_M. They do NOT fit together in 8 GB VRAM, so Ollama swaps them (3-5s per switch). Open Risk #2 resolved.
+- Judge: Llama-3.3-70B is retired on Groq (free/developer). Replacement openai/gpt-oss-120b confirmed working. Open Risk #1 updated.
+- Generator = Mistral-7B in all local tests (proposal said Llama-3.1-8B). Confirmed by the team (Open Risk #13) — reason: a professor remark, relayed by Ismail (not yet independently re-confirmed), that the 3 agents must be different model families.
 
 ### Critical open item — NOT a gold-standard issue, an orchestration/eval design issue
 Ismail instrumented the pilot (dev rows, oracle context, rough non-final
@@ -27,8 +39,7 @@ Breakdown of the 3 failure modes found:
     never invoked, so the debate mechanism gets no chance to help here
     no matter how good the Judge is. This is a COVERAGE gap.
 (a') Prosecutor objects, answer was actually already correct — 5/36
-     correct answers (14%; 5, 24, 50, 53, 54, 80 across the two runs) —
-     false alarms.
+     correct answers (14%; 24, 50, 53, 54, 80) — false alarms.
 
 Two further findings on how the pipeline currently handles disagreement:
 - When the GENERATOR self-revises based on the Prosecutor's objection,
@@ -40,6 +51,10 @@ Two further findings on how the pipeline currently handles disagreement:
   same correction ceiling as self-revision. So Judge-decides is a
   ROBUSTNESS fix (doesn't get fooled by bad objections), not by itself a
   correction-rate fix.
+- Ablation check (`judge` 37/39 vs `judge_noprosec` 36/39): calling the
+  Judge without the Prosecutor matches full debate on 38/39 rows (fixing
+  IDs 58 and 60), but flipped ID 100 (`"No tolerance allowed."` $\rightarrow$
+  `"0%"`) where Prosecutor agreement preserved the right answer.
 - Prosecutor's false-alarm reasons are themselves often wrong, and fall
   into at least 3 distinct failure types, each needing a different fix:
   - Flags a real discrepancy in the source but one that isn't actually
@@ -58,8 +73,9 @@ Two further findings on how the pipeline currently handles disagreement:
 THREE SEPARATE DESIGN FIXES NEEDED, not one:
 1. COVERAGE (fixes mode b): call the Judge on every question, not only
    Prosecutor-flagged ones. Cost estimate ~20k tokens/39 rows (~500/
-   question) — cheap against the 200k tokens/day Groq limit. Adopt as
-   default. Watch the 8,000 tokens/min cap, pace calls.
+   question; measured 32,789 tokens for full ablation pass) — cheap
+   against the 200k tokens/day Groq limit. Adopt as default. Watch the
+   8,000 tokens/min cap, pace calls.
 2. ROBUSTNESS (fixes the self-revision damage from a'): the JUDGE always
    re-derives the answer independently from the original retrieved
    context — never just approves/rejects the Generator's self-revision.
@@ -209,16 +225,15 @@ stretch goal only.
         professor — flagged repeatedly, not yet executed.
 14. [ ] Groq free-tier limits — keep Judge prompts short, pace calls,
         one key per member.
-15. [ ] NEW, 2026-12-06: Pilot run (instrumented by Ismail) shows 3
-        distinct Prosecutor/Judge failure modes — silent misses,
-        destructive Generator self-revision on false alarms, and
-        false alarms from 3 different root causes. See "Critical open
-        item" above for the full breakdown and the 3 required design
-        fixes (coverage, robustness, precision). This is the most
-        important open risk in the project right now — it bears
-        directly on whether the core research question has a positive
-        answer, and now has concrete, actionable fixes rather than
-        just a symptom.
+15. [~] IN PROGRESS, 2026-12-06: Pilot run & Prosecutor ablation
+        instrumented by Ismail (`results/dev_results_ablation39.csv` on
+        branch `ismail-pilot-scripts`) confirmed 3 distinct Prosecutor/Judge
+        failure modes (silent misses, destructive Generator self-revision on
+        false alarms, and false alarms from 3 root causes) and showed
+        `judge` (37/39 lenient) outperforming `judge_noprosec` (36/39) by
+        preserving ID 100. STILL TO DO: implement the 3 required design
+        fixes (coverage, robustness, precision) in LangGraph/prompts and
+        re-measure with real retrieval + Salma's official checker.
 
 ## Team
 - **Soufiane — Orchestration & Agent Logic**
@@ -229,9 +244,10 @@ stretch goal only.
   - Judge reliability test — NOT YET BUILT, active task
   - Led gold-standard curation and audit coordination through completion
 - **Ismail — Infrastructure & Local Models**
-  - Local runtime via Ollama/GGUF — DONE
-  - VRAM question — DONE (models swap, do not fit together)
-  - Groq Judge access — DONE (gpt-oss-120b confirmed working)
+  - Local runtime via Ollama/GGUF (`models/llm_clients.py`) — DONE
+  - VRAM question (`models/bench.py`, `models/bench_results.csv`) — DONE (models swap, do not fit together)
+  - Groq Judge access (`models/groq_test.py`, `models/groq_judge_test.py`) — DONE (gpt-oss-120b confirmed working)
+  - 39-row dev pilot & no-Prosecutor ablation (`scripts/pilot/run_dev.py`, `scripts/pilot/rescore.py`, `results/dev_results_ablation39.csv`) — DONE
   - Q8_0 single-model benchmark — not started (lower priority)
 - **Rihab — RAG Pipeline & Embeddings**
   - FAA AD ingestion, regex chunking validation — active work item
@@ -242,7 +258,8 @@ stretch goal only.
   - Single-pass baseline — the pilot result above used this; needs
     re-running once the real checker exists
   - Auto-Grader (deterministic numeric-match checker) — NOT YET BUILT,
-    now urgent given Open Risk #15
+    now urgent given Open Risk #15 (needs compound/multi-value support
+    such as ID 35)
 
 ## Build Order
 1. Gold-standard annotation — FULLY COMPLETE (60 rows, 100% verified).
