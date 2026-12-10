@@ -56,6 +56,27 @@ def main():
     for flag, count in flag_counts.most_common():
         print(f"  {flag}: {count}")
 
+    # ------------------------------------------------------------------ #
+    # no_signal rows: how many still passed generator citation verification?
+    # ------------------------------------------------------------------ #
+    no_signal = []
+    with open(csv_path, newline="", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            if row.get("retrieval_quality_flag") == "no_signal":
+                no_signal.append(row)
+
+    true_rows = [
+        int(r["row_id"])
+        for r in no_signal
+        if str(r.get("generator_citation_verified", "False")).strip().lower() == "true"
+    ]
+    false_count = len(no_signal) - len(true_rows)
+
+    print(f"\nno_signal x generator_citation_verified ({len(no_signal)} rows):")
+    print(f"  generator_citation_verified=True  : {len(true_rows)}  row_ids={sorted(true_rows)}")
+    print(f"  generator_citation_verified=False : {false_count}")
+
 
 if __name__ == "__main__":
     main()
