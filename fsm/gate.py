@@ -24,6 +24,10 @@ _UNICODE_REPLACEMENTS = {
 def normalize_text(text: str) -> str:
     """Collapse whitespace, normalize Unicode dashes/quotes to ASCII.
 
+    Doubled single-quote artifacts ('' -> ") are also collapsed so that
+    chunker-emitted ''...'' spans match sheet-emitted "..." spans in a
+    verbatim substring test.
+
     Args:
         text: Input string (may contain newlines, multi-spaces, Unicode punctuation).
 
@@ -35,6 +39,10 @@ def normalize_text(text: str) -> str:
     # Replace Unicode punctuation with ASCII equivalents
     for unicode_char, ascii_char in _UNICODE_REPLACEMENTS.items():
         text = text.replace(unicode_char, ascii_char)
+    # Collapse doubled single-quote artifacts ('' -> "): the chunker emits
+    # ''...'' around quoted spans while the sheet uses "...", so a verbatim
+    # check must treat them as equivalent before the substring test.
+    text = text.replace("''", '"')
     # Rejoin PDF line-break hyphenation: "time-in-\nservice" -> "time-in-service"
     text = re.sub(r"-\s+", "-", text)
     # Collapse any whitespace sequence (including newlines, tabs) to single space

@@ -407,6 +407,56 @@ def test_aggregate_all_judge_failed():
     assert report["unresolved_disagreement_count"] == 0
 
 
+def test_aggregate_retrieval_excluded_with_judge_failed():
+    """Batch where some rows are judge_failed and others retrieval_excluded,
+    none judge_ok: both counts report correctly instead of one being
+    silently zeroed (covers the `if not judge_ok:` early-return branch)."""
+    failed_judge_out = JudgeOutput(
+        independent_derivation="",
+        final_answer="",
+        matches_generator=False,
+        matches_prosecutor_claim=False,
+        reason="JUDGE_API_FAILED",
+    )
+    states = [
+        {
+            "row_id": "R1",
+            "judge_failed": True,
+            "judge_out": failed_judge_out,
+            "retrieval_excluded": False,
+        },
+        {
+            "row_id": "R2",
+            "judge_failed": False,
+            "judge_out": None,
+            "retrieval_excluded": True,
+        },
+        {
+            "row_id": "R3",
+            "judge_failed": True,
+            "judge_out": failed_judge_out,
+            "retrieval_excluded": False,
+        },
+        {
+            "row_id": "R4",
+            "judge_failed": False,
+            "judge_out": None,
+            "retrieval_excluded": True,
+        },
+    ]
+
+    report = aggregate_debate_results(states)
+
+    assert report["judge_failed_count"] == 2
+    assert report["judge_failed_row_ids"] == ["R1", "R3"]
+    assert report["retrieval_excluded_count"] == 2
+    assert report["retrieval_excluded_row_ids"] == ["R2", "R4"]
+    assert report["resolved_count"] == 0
+    assert report["matches_generator_rate"] == 0.0
+    assert report["matches_prosecutor_claim_rate"] == 0.0
+    assert report["unresolved_disagreement_count"] == 0
+
+
 # --------------------------------------------------------------------------- #
 # 4. Round 1 summary truncation branch (T2-6a)
 # --------------------------------------------------------------------------- #

@@ -8,6 +8,9 @@ from typing import Callable, Optional, TypedDict, Literal
 
 from langgraph.graph import StateGraph, END
 
+from agents._parsing import truncate_context
+from fsm.gate import verify_citation
+from models.llm_clients import MAX_CONTEXT_CHARS
 from schemas.outputs import GeneratorOutput, ProsecutorOutput, JudgeOutput
 
 # Type aliases for injectable agent callables (for testing)
@@ -34,6 +37,20 @@ class DebateState(TypedDict, total=False):
     judge_tokens: int
     final_answer: str
     termination_reason: str
+    # Retrieval exclusion flag — set when retrieval failed and no context
+    # was available to feed the Generator. These rows are excluded from
+    # match-rate stats in aggregate.py (same pattern as judge_failed).
+    retrieval_excluded: bool
+    # Retrieval inputs / outputs (wired into generator_node in Step 2)
+    ad_number: str
+    raw_retrieved_context: str
+    truncated_context: str
+    retrieval_failed: bool
+    retrieval_quality_flag: Optional[str]
+    # Gold fields (eval-only; populated by the verification/eval harness, not by
+    # the live pipeline). Used only to compute retrieval_quality_flag.
+    source_excerpt: Optional[str]
+    ground_truth_answer: Optional[str]
 
 
 def _build_round_1_summary(
@@ -62,18 +79,96 @@ def generator_node(
     *,
     generator_fn: GeneratorFn = None,
 ) -> DebateState:
-    """Run Generator (Round 1 only)."""
+    """Run Generator (Round 1 only).
+
+    Wires the Generator to real retrieval when the state carries an ``ad_number``:
+    calls ``retrieval.retrieve.retrieve(question, ad_number, k=10, max_chars=6000)``,
+    keeps the raw retrieved context and its truncated (model-input) form as
+    separate state fields, and records retrieval failure / quality-flag
+    diagnostics.  When no ``ad_number`` is present (e.g. pure-FSM topology tests
+    that inject context directly), the manually supplied ``context`` is passed
+    through unchanged.
+    """
     if generator_fn is None:
         from agents.generator import run_generator as generator_fn
 
+    question = state["question"]
+    ad_number = state.get("ad_number") or ""
+    manual_context = state.get("context") or ""
+
+    raw_retrieved_context = ""
+    retrieval_failed = False
+
+    if ad_number:
+        try:
+            from retrieval.retrieve import retrieve
+
+            hits = retrieve(question, ad_number, k=10, max_chars=MAX_CONTEXT_CHARS)
+        except Exception:  # retrieval infrastructure unavailable -> graceful failure
+            hits = []
+            retrieval_failed = True
+
+        if hits:
+            raw_retrieved_context = "\n".join(h["text"] for h in hits)
+        else:
+            retrieval_failed = True
+
+    # Context actually fed to the model: truncated retrieved context when
+    # retrieval succeeded, otherwise the manually supplied context passthrough.
+    # Raw vs truncated are kept in separate state fields.
+    if raw_retrieved_context:
+        context_for_model = truncate_context(raw_retrieved_context, MAX_CONTEXT_CHARS)
+    else:
+        context_for_model = manual_context
+
+    # Short-circuit: retrieval failed and nothing to feed the Generator.
+    # Do NOT call generator_fn — mark as explicitly excluded so the eval /
+    # aggregation layer reports these rows separately and never mixes them
+    # into match-rate stats as a generation outcome.
+    if retrieval_failed and not context_for_model:
+        return {
+            **state,
+            "ad_number": ad_number,
+            "raw_retrieved_context": raw_retrieved_context,
+            "truncated_context": context_for_model,
+            "context": context_for_model,
+            "retrieval_failed": retrieval_failed,
+            "retrieval_excluded": True,
+            "retrieval_quality_flag": None,
+            "generator_out": None,
+            "generator_citation_verified": False,
+            "termination_reason": "RETRIEVAL_EXCLUDED",
+        }
+
+    # Retrieval quality flag, computed against the RAW retrieved context (mirrors
+    # the Step 1 verification harness) and only meaningful when gold fields exist.
+    quality_flag: Optional[str] = None
+    source_excerpt = state.get("source_excerpt")
+    ground_truth_answer = state.get("ground_truth_answer")
+    if ad_number and source_excerpt and not retrieval_failed:
+        if verify_citation(source_excerpt, raw_retrieved_context):
+            quality_flag = "excerpt_verbatim"
+        elif ground_truth_answer and verify_citation(
+            ground_truth_answer, raw_retrieved_context
+        ):
+            quality_flag = "answer_value_present"
+        else:
+            quality_flag = "no_signal"
+
     gen_out, cit_verified, elapsed = generator_fn(
-        question=state["question"],
-        context=state["context"],
+        question=question,
+        context=context_for_model,
         prior_round_summary=None,  # Generator never sees prior summary
     )
 
     return {
         **state,
+        "ad_number": ad_number,
+        "raw_retrieved_context": raw_retrieved_context,
+        "truncated_context": context_for_model,
+        "context": context_for_model,
+        "retrieval_failed": retrieval_failed,
+        "retrieval_quality_flag": quality_flag,
         "generator_out": gen_out,
         "generator_citation_verified": cit_verified,
         "total_elapsed_s": state.get("total_elapsed_s", 0.0) + elapsed,
@@ -86,6 +181,8 @@ def prosecutor_node(
     prosecutor_fn: ProsecutorFn = None,
 ) -> DebateState:
     """Run Prosecutor (Round 1 audits Generator; Round 2 audits Judge)."""
+    if state.get("retrieval_excluded"):
+        return {**state}
     if prosecutor_fn is None:
         from agents.prosecutor import run_prosecutor as prosecutor_fn
 
@@ -119,6 +216,8 @@ def judge_node(
     judge_fn: JudgeFn = None,
 ) -> DebateState:
     """Run Judge. Increments round INSIDE this node after the call (not in router)."""
+    if state.get("retrieval_excluded"):
+        return {**state}
     if judge_fn is None:
         from agents.judge import run_judge as judge_fn
 
@@ -197,6 +296,9 @@ def judge_node(
 
 def route_after_judge(state: DebateState) -> Literal["prosecutor", "__end__"]:
     """Pure routing function — reads state, returns next node name. NO state mutation."""
+    # Retrieval exclusion hard-stop: Generator never ran, nothing to debate.
+    if state.get("retrieval_excluded"):
+        return "__end__"
     # Judge failure hard-stop: never continue to any further node after a failed Judge call.
     if state.get("judge_failed") is True:
         return "__end__"
@@ -224,6 +326,16 @@ def build_initial_state(
     unresolved_disagreement: bool = False,
     final_answer: str = "",
     termination_reason: str = "",
+    # Retrieval inputs / outputs (wired into generator_node in Step 2)
+    ad_number: str = "",
+    raw_retrieved_context: str = "",
+    truncated_context: str = "",
+    retrieval_failed: bool = False,
+    retrieval_quality_flag: Optional[str] = None,
+    # Gold fields (eval-only)
+    source_excerpt: Optional[str] = None,
+    ground_truth_answer: Optional[str] = None,
+    retrieval_excluded: bool = False,
 ) -> DebateState:
     """Build a complete, defaults-filled ``DebateState`` for :func:`graph.invoke`.
 
@@ -250,6 +362,14 @@ def build_initial_state(
         "judge_tokens": judge_tokens,
         "final_answer": final_answer,
         "termination_reason": termination_reason,
+        "retrieval_excluded": retrieval_excluded,
+        "ad_number": ad_number,
+        "raw_retrieved_context": raw_retrieved_context,
+        "truncated_context": truncated_context,
+        "retrieval_failed": retrieval_failed,
+        "retrieval_quality_flag": retrieval_quality_flag,
+        "source_excerpt": source_excerpt,
+        "ground_truth_answer": ground_truth_answer,
     }
 
 
