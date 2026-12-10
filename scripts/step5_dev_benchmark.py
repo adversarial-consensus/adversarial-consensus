@@ -207,6 +207,9 @@ def _read_all_rows(csv_path):
                 "retrieval_excluded": _str_to_bool(
                     row.get("retrieval_excluded", "False")
                 ),
+                "generator_citation_verified": _str_to_bool(
+                    row.get("generator_citation_verified", "False")
+                ),
                 "judge_out": judge_out,
             }
     return list(by_row_id.values())
