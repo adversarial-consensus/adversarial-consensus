@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-10
 **Version:** 2.0 (with 4 targeted fixes: ID 100, 24, 64, 10)
-**Test Suite:** 63 tests (50 numeric_checker + 13 Holm-Bonferroni) â€” **ALL PASS**
+**Test Suite:** 69 tests (50 numeric_checker + 19 Holm-Bonferroni) — **ALL PASS**
 
 ---
 
