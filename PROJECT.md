@@ -1,5 +1,5 @@
 # Adversarial Consensus — Project Doc
-Last updated: 2026-12-11 (Salma: numeric checker V2, baseline V1/V2 evaluation, adversarial re-evaluation, statistical tests, offline evaluation pipeline, verification reports, **adversarial RAG V2 evaluation (29/39 = 74.4%)**, **exact McNemar statistical supplement (p=0.03906)** completed on branch `evaluation-baseline-grader`; Rihab: RAG pipeline implemented and pushed to main; Soufiane: orchestration FSM, anti-anchoring prompts, deterministic citation gate, and agent wrappers built on agents/debate-loop)
+Last updated: 2026-12-11 (Salma: numeric checker V2, baseline V1/V2 evaluation, adversarial re-evaluation, statistical tests, offline evaluation pipeline, verification reports, **adversarial RAG V2 evaluation (29/39 = 74.4%)**, **exact McNemar statistical supplement (p=0.03906)** completed on branch `evaluation-baseline-grader`; Soufiane: RAG integration into debate FSM complete — real retrieve() wired to generator_node, live dev benchmark n=39 run; Rihab: RAG pipeline implemented and pushed to main; orchestration FSM, anti-anchoring prompts, deterministic citation gate, and agent wrappers built on agents/debate-loop)
 
 ## Change log --- 2026-12-11 (evaluation subsystem, Salma — Phase 3 completion)
 
@@ -109,6 +109,28 @@ Last updated: 2026-12-11 (Salma: numeric checker V2, baseline V1/V2 evaluation, 
     `reports/test_verification.md`).
 -   The 21-row `test` split remains untouched: 0 TEST IDs in any
     result file (verified programmatically by the pipeline).
+
+## Change log --- 2026-12-10 (RAG integration, Soufiane)
+
+-   `generator_node` in `fsm/graph.py` wired to real `retrieval.retrieve.retrieve(question, ad_number, k=10, max_chars=6000)`:
+    -   raw vs truncated context kept as separate state fields (`raw_retrieved_context`, `truncated_context`);
+    -   `retrieval_quality_flag` computed (`excerpt_verbatim` / `answer_value_present` / `no_signal` / `None`);
+    -   `retrieval_excluded` short-circuit added — no generation on empty context, these rows excluded from aggregate match-rate stats (same pattern as `judge_failed`).
+-   `fsm/aggregate.py`: fixed the all-excluded branch that was hardcoding `retrieval_excluded_count` to 0 — now uses computed `len(retrieval_excluded)`.
+-   `fsm/gate.py`: added `''` → `"` doubled-quote normalization for chunker artifacts (`_UNICODE_REPLACEMENTS` and `normalize_text`).
+-   Live dev benchmark results (n=39, all rows, real retrieval, run on Ismail's machine):
+    -   judge_failed=0, retrieval_excluded=0;
+    -   matches_generator_rate=0.667, matches_prosecutor_claim_rate=0.615, generator_citation_verified_rate=0.513;
+    -   matches_generator_rate and matches_prosecutor_claim_rate are agreement rates between pipeline components, NOT accuracy against Ground_Truth_Answer — that comparison still requires Salma's checker, not yet built.
+-   `retrieval_quality_flag` breakdown across the 39 rows: excerpt_verbatim=14, answer_value_present=15, no_signal=10 — exact match to the earlier static `verify_retrieval.py` harness, confirming retrieval behavior is stable between the standalone harness and live FSM invocation.
+-   Critical finding from targeted citation check on 4 no_signal rows (22, 29, 68, 77): generator_citation_verified=True held on all 4 despite wrong or incomplete final answers on 3 of them. Citation verification confirms the Generator didn't fabricate a quote; it says nothing about whether the quote was the right one to answer the question. Three distinct causes found:
+    -   (a) retrieval surfaced a real but irrelevant passage (rows 22, 77);
+    -   (b) Generator cited the right passage but answered with a list instead of the required scalar count — Rule-6-style extraction miss (row 68, same pattern as earlier row 60 finding);
+    -   (c) row 29 was actually answered correctly by the Generator but misclassified as no_signal by the retrieval harness due to a chunker artifact, not a real retrieval failure (see next item).
+-   Two chunker-layer bugs found and root-caused, handed to Rihab, NOT YET FIXED:
+    -   (1) markdown `**` bold markers inserted during chunking break verbatim contiguity for citation matching (confirmed on row 29 and earlier on row 11);
+    -   (2) boilerplate (FR "List of Subjects" headers, docket/contact info, CAA applicability preamble) occasionally outranks the actual answer-bearing passage in dense retrieval (confirmed on rows 22, 28, 29, 68, 77, 87).
+-   New scripts added: `scripts/smoke_retrieve.py`, `scripts/verify_retrieval.py`, `scripts/step2_wiring_smoke.py`, `scripts/step4_single_row_demo.py`, `scripts/step5_dev_benchmark.py` (resumable, incremental-write), `scripts/recompute_aggregate.py`, `scripts/step5b_citation_check.py`.
 
 ## Change log --- 2026-12-07 (RAG pipeline, Rihab)
 
@@ -312,7 +334,7 @@ questions above.
 
 ## Why FAA ADs (from pitch, verbatim reasoning)
 
--   Strict numbers: ADs contain precise limits (e.g. "inspection every
+-   Strict numbers: ADs contain precise limits (e.g. "inspection every
     500 flight hours")
 -   Weak point of LLMs: standard LLMs mix up or round these numbers
 -   Easy to verify: Prosecutor can accept/reject on objective criteria
@@ -375,7 +397,7 @@ stretch goal only.
 - Chunking: Two implementations exist:
   - On `main` (Rihab): structural chunker — splits on paragraph/section boundaries, handles oversized paragraphs and Markdown tables, removes page headers and duplicate chunks. Average chunk size ~770 chars. Uses 300-word threshold, not a strict 150-300-token target or hard 512-token cap. Validated on 33 documents.
   - On `agents/debate-loop` (design spec): regex on `\n\([a-z]\)\s+` — target 150-300 tokens, hard-capped at 512, sentence-level fallback split for oversized multi-model interval tables, light overlap (20-30 tokens) only between fallback sub-splits. Not yet validated against real AD formatting.
-- Orchestration: Core debate pipeline (FSM, prompts, citation gate, agent wrappers) **built on branch `agents/debate-loop`** — LangGraph StateGraph (`fsm/graph.py`), deterministic citation gate + normalizer (`fsm/gate.py`, 13/13 unit tests passing in `tests/test_gate.py`), aggregation stub excluding `judge_failed` rows (`fsm/aggregate.py`), anti-anchoring Pydantic v2 schemas (`schemas/outputs.py`), token-tight prompts (`prompts/{generator,prosecutor,judge}.md`), and thin agent wrappers with boundary-aware context truncation (`agents/{generator,prosecutor,judge}.py`, `agents/_parsing.py`) over `models/llm_clients.py`; unconditional Round 1 Judge, no Generator self-revision, Round 2 Prosecutor audits Judge R1 answer, hard stop at Round 2 (Round 3 JSON-parse fallback only), compressed `round_1_summary` separate from immutable `context`. **Stage 6 topology test complete (14/14), Stage 7 parsing test complete (15/15), Stage 8 test infrastructure complete (5 scenarios, all skipped pending `GROQ_API_KEY`).** Pending: integration with Rihab's `retrieve()` on `main` and live Stage 8 execution.
+- Orchestration: Core debate pipeline (FSM, prompts, citation gate, agent wrappers) **built on branch `agents/debate-loop`** — LangGraph StateGraph (`fsm/graph.py`), deterministic citation gate + normalizer (`fsm/gate.py`, 13/13 unit tests passing in `tests/test_gate.py`), aggregation excluding `judge_failed` and `retrieval_excluded` rows (`fsm/aggregate.py`), anti-anchoring Pydantic v2 schemas (`schemas/outputs.py`), token-tight prompts (`prompts/{generator,prosecutor,judge}.md`), and thin agent wrappers with boundary-aware context truncation (`agents/{generator,prosecutor,judge}.py`, `agents/_parsing.py`) over `models/llm_clients.py`; unconditional Round 1 Judge, no Generator self-revision, Round 2 Prosecutor audits Judge R1 answer, hard stop at Round 2 (Round 3 JSON-parse fallback only), compressed `round_1_summary` separate from immutable `context`. `generator_node` wired to real `retrieval.retrieve.retrieve()` on `agents/debate-loop`; `retrieval_excluded` short-circuit added (no generation on empty context). **Stage 6 topology test complete (14/14), Stage 7 parsing test complete (15/15), Stage 8 test infrastructure complete (5 scenarios, all skipped pending `GROQ_API_KEY`).** `build_initial_state()` convenience helper added to `fsm/graph.py` and exported from `fsm/__init__.py`. Pending: live Stage 8 execution requires a Groq key.
 - Local quantization: Q4_K_M is the official configuration (Mistral-7B +
   Qwen2.5-7B do not fit together at Q4_K_M in 8GB; official runs use
   model swapping, 3-5s per switch). Q8_0 single-model reference only,
@@ -461,10 +483,10 @@ stretch goal only.
 ## Team
 
 - **Soufiane — Orchestration & Agent Logic**
-  - LangGraph StateGraph (debate FSM) — **BUILT on `agents/debate-loop`** (`fsm/graph.py`, `fsm/aggregate.py`; Stage 6 test complete)
+  - LangGraph StateGraph (debate FSM) — **BUILT on `agents/debate-loop`** (`fsm/graph.py`, `fsm/aggregate.py`; Stage 6 test complete, 14/14)
   - Prompt engineering for all 3 agents & deterministic citation gate — **DONE on `agents/debate-loop`** (`prompts/{generator,prosecutor,judge}.md`, `schemas/outputs.py`, `agents/{generator,prosecutor,judge}.py`, `fsm/gate.py` + 13/13 tests in `tests/test_gate.py`)
   - Judge reliability test — **TEST INFRASTRUCTURE COMPLETE** (`tests/test_judge_reliability.py`: 5 scenarios on `dev` rows, all skipped pending `GROQ_API_KEY`)
-  - RAG integration: connect Rihab's `retrieve()` function to the LangGraph workflow (pending)
+  - RAG integration: Rihab's `retrieve()` wired into `generator_node` in `fsm/graph.py` — **DONE on `agents/debate-loop`** (`raw_retrieved_context` vs `truncated_context` kept separate, `retrieval_quality_flag` computed, `retrieval_excluded` short-circuit added)
   - Led gold-standard curation and audit coordination through completion
 - **Ismail — Infrastructure & Local Models**
   - Local runtime via Ollama/GGUF — DONE (`models/llm_clients.py`)
@@ -496,15 +518,26 @@ stretch goal only.
 1. Gold-standard annotation — FULLY COMPLETE (60 rows, 100% verified).
    No longer blocks anything.
 2. Validate ingestion/chunking/retrieval on the 33 FAA AD documents —
-   DONE on the dev split (Rihab, 2026-12-07). `retrieve()` is ready for
-   LangGraph integration and baseline evaluation. The pilot using
-   oracle context must be re-run with real retrieval.
+   COMPLETE through dev-split real-retrieval benchmarking (Rihab,
+   2026-12-07; Soufiane, 2026-12-10). `retrieve()` wired into
+   `generator_node` in `fsm/graph.py`; live dev benchmark n=39 run with
+   real retrieval: judge_failed=0, retrieval_excluded=0,
+   matches_generator_rate=0.667, matches_prosecutor_claim_rate=0.615,
+   generator_citation_verified_rate=0.513; retrieval_quality_flag
+   breakdown: excerpt_verbatim=14, answer_value_present=15, no_signal=10
+   (matches static verify_retrieval.py harness exactly). matches_generator_rate
+   and matches_prosecutor_claim_rate are agreement rates between pipeline
+   components, NOT accuracy against Ground_Truth_Answer.
 3. Build and validate numeric-match evaluator — **COMPLETE** (Salma).
    `eval/numeric_checker_v2.py` validated (69 tests, 4 fixes), integrated
    into offline evaluation pipeline (`eval/run_evaluation.py`).
-4. Core orchestration (FSM, prompts, citation gate, agent wrappers) built on `agents/debate-loop` — **COMPLETE (components ready for integration)**: debate FSM (`round` stays `1` on `R1_CONSENSUS`, `2` on `R2` completion), citation gate (min `>= 2` char cited text + PDF hyphenated line-break normalization), escaped braces in `prompts/prosecutor.md`, `validate_with_retry(..., get_raw=...)` retry hook + graceful JSON fallback across all 3 agents, `build_initial_state()` helper, `row_id` string coercion in `fsm/aggregate.py`, cumulative `judge_tokens`. Tests: `test_gate.py` 13/13, `test_graph_topology.py` 14/14, `test_parsing.py` 15/15, `test_judge_reliability.py` **5 scenarios on `dev` rows (all skipped, `GROQ_API_KEY` not set)**. **Total suite: 118 collected, 113 pass, 5 skip, 0 fail.** **"Ready to merge into main" means individual components are implemented and individually tested; the full end-to-end system (RAG → FSM → Numeric Checker V2) has not been validated.** Next: integrate with Rihab's `retrieve()` and run dev benchmark. The 21-row `test` split remains untouched until then.
+   First accuracy numbers against Ground_Truth_Answer now available:
+   Baseline V2 22/39 strict; Adversarial RAG V2 (real retrieval) 29/39
+   strict; adversarial oracle configs Single 34/39, Revise 30/39,
+   Judge 36/39 (context confound documented above).
+4. Core orchestration (FSM, prompts, citation gate, agent wrappers) built on `agents/debate-loop` — **COMPLETE**: debate FSM (`round` stays `1` on `R1_CONSENSUS`, `2` on `R2` completion), citation gate (min `>= 2` char cited text + PDF hyphenated line-break normalization), escaped braces in `prompts/prosecutor.md`, `validate_with_retry(..., get_raw=...)` retry hook + graceful JSON fallback across all 3 agents, `build_initial_state()` helper, `row_id` string coercion in `fsm/aggregate.py`, cumulative `judge_tokens`. Tests: `test_gate.py` 13/13, `test_graph_topology.py` 14/14, `test_parsing.py` 15/15, `test_judge_reliability.py` **5 scenarios on `dev` rows (all skipped, `GROQ_API_KEY` not set)**. **Total suite: 118 collected, 113 pass, 5 skip, 0 fail.** RAG integration complete on `agents/debate-loop` (`retrieve()` wired to `generator_node`, `retrieval_excluded` short-circuit added). **"Ready to merge into main" means individual components are implemented and individually tested; the full end-to-end system (RAG → FSM → Numeric Checker V2) has not been validated end-to-end in a single pipeline run** — the components' outputs have been evaluated separately (baseline with real retrieval; adversarial with oracle context). The 21-row `test` split remains untouched until then.
 5. Run the full dev benchmark with real retrieval (baseline and debate)
-   using the official checker.
+   using the official checker — unblocked once step 3 (Salma's checker) is done.
 6. Perform the final test evaluation on the 21-row test split exactly
    once, after all design decisions and tuning are frozen.
 7. Compute confidence intervals and McNemar's test; finalize results,
