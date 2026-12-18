@@ -22,7 +22,7 @@ Last updated: 2026-12-11 (Salma: numeric checker V2, baseline V1/V2 evaluation, 
     - **Discordant pairs:** 8/9 favor Adversarial, mostly Unit_Confusion and Multi_Model where debate resolves ambiguities.
     - **Risk difference:** 17.9 pp (95% exact CI [1.3%, 34.6%]).
     - **Caveat:** n=39 (9 discordant) has limited power; confirm on 21-row TEST set.
--   **Test count correction:** PROJECT.md previously stated 63 tests; actual is 69 (6 additional Holm-Bonferroni edge cases: cumulative_max, early_non_significant, empty_input, p=0, p=1, invalid_p_values).
+-   **Test count correction:** PROJECT.md previously stated 63 tests; actual is 69 (6 additional Holm-Bonferroni edge cases: cumulative_max, early_non_significant, empty_input, p=0, p=1, invalid_p_values). **CORRECTED throughout this document.**
 -   **Unicode handling:** Fixed encoding issues in PowerShell by writing to UTF-8 files instead of direct print.
 -   **Baseline V1 vs V2 comparison on the 39 DEV questions** (context:
     real RAG retrieval via ChromaDB, k=10, 6,000-char budget; model
@@ -381,7 +381,7 @@ stretch goal only.
   model swapping, 3-5s per switch). Q8_0 single-model reference only,
   not benchmarked yet.
 - Eval: deterministic numeric-match checker = PRIMARY metric. **BUILT AND
-  TESTED** (Salma): `eval/numeric_checker_v2.py` (63 tests passing, 4
+  TESTED** (Salma): `eval/numeric_checker_v2.py` (69 tests passing, 4
   targeted fixes). The offline evaluation pipeline (`eval/run_evaluation.py`)
   integrates it end-to-end. **Integration with Rihab's retrieve() and
   Soufiane's FSM has not yet been executed** — components are individually
@@ -483,9 +483,9 @@ stretch goal only.
 - **Salma — Interface, Baseline & Benchmarking**
   - Streamlit UI — in progress
   - Single-pass baseline — re-run with real checker on dev (baseline V1: 19/39, V2: 22/39 strict)
-  - Auto-Grader (deterministic numeric-match checker V2) — **COMPLETE** (`eval/numeric_checker_v2.py`, 63 tests passing, 4 targeted fixes: IDs 100, 24, 64, 10)
+  - Auto-Grader (deterministic numeric-match checker V2) — **COMPLETE** (`eval/numeric_checker_v2.py`, 69 tests passing, 4 targeted fixes: IDs 100, 24, 64, 10)
   - Offline evaluation pipeline — **COMPLETE** (`eval/run_evaluation.py`, 6 stages, TEST exclusion check, ID alignment, category distribution, Wilson CIs, McNemar + Holm-Bonferroni, 6 figures)
-  - Statistical validation — **COMPLETE** (`eval/mcnemar_test.py`, exact binomial McNemar + Holm-Bonferroni step-down validated against statsmodels, 13 unit tests)
+  - Statistical validation — **COMPLETE** (`eval/mcnemar_test.py`, exact binomial McNemar + Holm-Bonferroni step-down validated against statsmodels, 19 unit tests)
   - Technical benchmarking docs — **COMPLETE** (Baseline instrumented: retrieval 0.226s mean, generation 1.423s mean; Adversarial ready via `eval/run_technical_benchmark.py`, not yet executed)
   - Verification reports — **10 reports generated** in `reports/`
   - Test suite: 113 pass, 5 skip (GROQ_API_KEY), 0 fail
@@ -500,7 +500,7 @@ stretch goal only.
    LangGraph integration and baseline evaluation. The pilot using
    oracle context must be re-run with real retrieval.
 3. Build and validate numeric-match evaluator — **COMPLETE** (Salma).
-   `eval/numeric_checker_v2.py` validated (63 tests, 4 fixes), integrated
+   `eval/numeric_checker_v2.py` validated (69 tests, 4 fixes), integrated
    into offline evaluation pipeline (`eval/run_evaluation.py`).
 4. Core orchestration (FSM, prompts, citation gate, agent wrappers) built on `agents/debate-loop` — **COMPLETE (components ready for integration)**: debate FSM (`round` stays `1` on `R1_CONSENSUS`, `2` on `R2` completion), citation gate (min `>= 2` char cited text + PDF hyphenated line-break normalization), escaped braces in `prompts/prosecutor.md`, `validate_with_retry(..., get_raw=...)` retry hook + graceful JSON fallback across all 3 agents, `build_initial_state()` helper, `row_id` string coercion in `fsm/aggregate.py`, cumulative `judge_tokens`. Tests: `test_gate.py` 13/13, `test_graph_topology.py` 14/14, `test_parsing.py` 15/15, `test_judge_reliability.py` **5 scenarios on `dev` rows (all skipped, `GROQ_API_KEY` not set)**. **Total suite: 118 collected, 113 pass, 5 skip, 0 fail.** **"Ready to merge into main" means individual components are implemented and individually tested; the full end-to-end system (RAG → FSM → Numeric Checker V2) has not been validated.** Next: integrate with Rihab's `retrieve()` and run dev benchmark. The 21-row `test` split remains untouched until then.
 5. Run the full dev benchmark with real retrieval (baseline and debate)
