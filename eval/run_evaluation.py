@@ -87,6 +87,44 @@ def run_figures():
     return True
 
 
+def load_dev(path):
+    """Lit les lignes DEV du Gold Standard sans dépendances FSM.
+
+    Copie locale de run_technical_benchmark.load_dev pour éviter d'importer
+    langgraph/pydantic/FSM dans le pipeline offline.
+    """
+    import openpyxl
+    import io
+
+    raw = open(path, "rb").read()
+    if raw[:2] == b"PK":  # .xlsx is a zip file
+        wb = openpyxl.load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
+        names = [n for n in ("Gold_Standard_Test_Set", "Questions") if n in wb.sheetnames]
+        ws = wb[names[0]] if names else wb.worksheets[0]
+        it = ws.iter_rows(values_only=True)
+        header = [str(h).strip() if h is not None else "" for h in next(it)]
+
+        def cell(v):
+            if v is None:
+                return ""
+            if isinstance(v, float) and v.is_integer():
+                v = int(v)
+            return str(v)
+
+        rows = [{header[i]: cell(v) for i, v in enumerate(row) if i < len(header)} for row in it]
+        return [r for r in rows if r.get("Split", "").strip().lower() == "dev"
+                and r.get("Question") and r.get("Source_Excerpt") and r.get("Ground_Truth_Answer")]
+
+    # Fallback CSV (should not happen for Gold Standard)
+    import csv
+    import csv as csv_module
+    text = raw.decode("utf-8-sig")
+    delim = csv_module.Sniffer().sniff(text[:3000], delimiters=",;\t").delimiter
+    return [r for r in csv.DictReader(io.StringIO(text, newline=""), delimiter=delim)
+            if r.get("Split", "").strip().lower() == "dev"
+            and r.get("Question") and r.get("Source_Excerpt") and r.get("Ground_Truth_Answer")]
+
+
 def verify_no_test_ids():
     """Vérifie qu'aucun ID TEST n'est inclus dans les résultats."""
     print("\n" + "=" * 60)
@@ -100,8 +138,7 @@ def verify_no_test_ids():
 
     all_ids = set(baseline["ID"].tolist()) | set(adversarial["ID"].tolist())
 
-    # Charger le Gold Standard pour identifier les IDs TEST
-    from eval.run_technical_benchmark import load_dev
+    # Charger le Gold Standard pour identifier les IDs TEST (implémentation locale)
     gold_path = ROOT / "Gold_Standard_Test_Set_FINAL_v5.6.xlsx"
     if gold_path.exists():
         dev_rows = load_dev(str(gold_path))
