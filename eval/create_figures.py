@@ -30,6 +30,20 @@ COLORS = {
 }
 CATEGORY_ORDER = ['Unit_Confusion', 'Multi_Model', 'Supersession', 'GLOBAL']
 
+# Baseline V1 (grader historique V1) : 19/39 global, par catégorie 6/13, 3/9, 10/17.
+# Source : run V1 historique (results/baseline_integration/baseline_dev39_evaluated.csv,
+# non versionné) ; valeurs documentées dans reports/final_evaluation_report.md §5.1
+# et reports/baseline_error_analysis.md (archivé). Aucun CSV V1 n'étant présent dans
+# le dépôt, ces valeurs restent des constantes documentées — toutes les autres
+# valeurs des figures sont lues depuis les CSV de résultats.
+BASELINE_V1_CORRECT = 19
+BASELINE_V1_TOTAL = 39
+BASELINE_V1_BY_CATEGORY = {
+    'Unit_Confusion': (6, 13),
+    'Multi_Model': (3, 9),
+    'Supersession': (10, 17),
+}
+
 
 def load_data():
     """Charge toutes les données nécessaires."""
@@ -49,7 +63,11 @@ def load_data():
     mcnemar_path = ROOT / "results" / "statistical_tests" / "mcnemar_results.csv"
     mcnemar = pd.read_csv(mcnemar_path) if mcnemar_path.exists() else None
 
-    return acc_df, adv_metrics, base_metrics, mcnemar
+    # Détail par question (timings par row) — utilisé par la figure 6
+    baseline_eval_path = ROOT / "results" / "baseline_integration_v2" / "baseline_dev39_evaluated_v2.csv"
+    baseline_eval = pd.read_csv(baseline_eval_path) if baseline_eval_path.exists() else None
+
+    return acc_df, adv_metrics, base_metrics, mcnemar, baseline_eval
 
 
 def wilson_interval(successes: int, total: int, z: float = 1.96):
@@ -68,12 +86,15 @@ def fig1_global_accuracy(acc_df, adv_metrics, base_metrics):
     """Figure 1: Accuracy globale des 5 configurations avec intervalles de Wilson."""
     fig, ax = plt.subplots(figsize=(10, 6))
 
+    # Valeurs lues depuis results/technical_benchmark/baseline_vs_adversarial_accuracy_comparison.csv
+    global_row = acc_df[acc_df['Group'] == 'GLOBAL'].iloc[0]
+    total = int(global_row['Total'])
     configs = [
-        ('Baseline V1', 19, 39),
-        ('Baseline V2', 22, 39),
-        ('Adversarial Single', 34, 39),
-        ('Adversarial Revise', 30, 39),
-        ('Adversarial Judge', 36, 39),
+        ('Baseline V1', BASELINE_V1_CORRECT, BASELINE_V1_TOTAL),
+        ('Baseline V2', int(global_row['Baseline_V2_Correct']), total),
+        ('Adversarial Single', int(global_row['Adv_Single_Correct']), total),
+        ('Adversarial Revise', int(global_row['Adv_Revise_Correct']), total),
+        ('Adversarial Judge', int(global_row['Adv_Judge_Correct']), total),
     ]
 
     x_pos = np.arange(len(configs))
@@ -184,10 +205,14 @@ def fig3_baseline_v1_vs_v2(base_metrics):
 
     # Gauche: Globale
     ax = axes[0]
-    v1_acc, v2_acc = 0.4872, 0.5641
-    v1_c, v2_c = 19, 22
-    total = 39
-    v1_l, v1_u = wilson_interval(v1_c, total)
+
+    # Valeurs lues depuis baseline_dev39_metrics_v2.csv (V2) ;
+    # V1 : constantes documentées (aucun CSV V1 versionné — voir en-tête du module).
+    global_row = base_metrics[base_metrics['Group'] == 'GLOBAL'].iloc[0]
+    total = int(global_row['Total'])
+    v1_c, v2_c = BASELINE_V1_CORRECT, int(global_row['Correct'])
+    v1_acc, v2_acc = v1_c / BASELINE_V1_TOTAL, float(global_row['Accuracy'])
+    v1_l, v1_u = wilson_interval(v1_c, BASELINE_V1_TOTAL)
     v2_l, v2_u = wilson_interval(v2_c, total)
 
     x_pos = [0, 1]
@@ -223,9 +248,15 @@ def fig3_baseline_v1_vs_v2(base_metrics):
     # Droite: Par catégorie
     ax = axes[1]
     cats = ['Unit_Confusion', 'Multi_Model', 'Supersession']
-    v1_vals = [0.4615, 0.3333, 0.5882]
-    v2_vals = [0.5385, 0.3333, 0.7059]
-    totals = [13, 9, 17]
+    v1_vals = []
+    v2_vals = []
+    totals = []
+    for cat in cats:
+        v1_c_cat, v1_t_cat = BASELINE_V1_BY_CATEGORY[cat]
+        v1_vals.append(v1_c_cat / v1_t_cat)
+        cat_row = base_metrics[base_metrics['Group'] == cat].iloc[0]
+        v2_vals.append(float(cat_row['Accuracy']))
+        totals.append(int(cat_row['Total']))
 
     x = np.arange(len(cats))
     width = 0.35
@@ -310,11 +341,17 @@ def fig4_confidence_intervals(acc_df):
 
 
 def fig5_mcnemar_results(mcnemar_df):
-    """Figure 5: Résultats du test de McNemar."""
+    """Figure 5: Résultats du test de McNemar (autant de camemberts que de comparaisons)."""
     if mcnemar_df is None:
         return
 
-    fig, axes = plt.subplots(1, 3, figsize=(15, 5))
+    n = len(mcnemar_df)
+    if n == 0:
+        return
+
+    fig, axes = plt.subplots(1, n, figsize=(5 * n, 5))
+    if n == 1:
+        axes = [axes]
 
     for idx, (_, row) in enumerate(mcnemar_df.iterrows()):
         ax = axes[idx]
@@ -351,16 +388,40 @@ def fig5_mcnemar_results(mcnemar_df):
     print(f"  Figure 5 saved: mcnemar_results.png")
 
 
-def fig6_timing_breakdown():
+def fig6_timing_breakdown(base_metrics, baseline_eval):
     """Figure 6: Décomposition des temps (Baseline V2 mesurée)."""
     fig, axes = plt.subplots(1, 2, figsize=(12, 5))
 
-    # Gauche: Temps moyens par composant
+    # Gauche: Temps moyens par composant — lus depuis baseline_dev39_metrics_v2.csv ;
+    # écarts-types et médianes calculés depuis baseline_dev39_evaluated_v2.csv (par question).
     ax = axes[0]
+    global_row = base_metrics[base_metrics['Group'] == 'GLOBAL'].iloc[0]
     components = ['Retrieval\nRAG', 'Génération\nLLM', 'Total']
-    means = [0.226, 1.423, 1.651]
-    stds = [0.460, 0.497, 0.796]
-    medians = [0.151, 1.435, 1.603]
+    mean_cols = ['Mean_Retrieval_Time_s', 'Mean_Generation_Time_s', 'Mean_Total_Time_s']
+    means = [float(global_row[c]) for c in mean_cols]
+
+    time_cols = ['Retrieval_Time_s', 'Generation_Time_s', 'Total_Time_s']
+    if baseline_eval is None:
+        raise ValueError(
+            "Figure 6 impossible : baseline_dev39_evaluated_v2.csv est absent. "
+            "Les ecarts-types et medianes ne peuvent etre substitués par zero ou par les moyennes."
+        )
+    missing_cols = [c for c in time_cols if c not in baseline_eval.columns]
+    if missing_cols:
+        raise ValueError(
+            f"Figure 6 : colonnes manquantes dans baseline_dev39_evaluated_v2.csv : {missing_cols}"
+        )
+    stds = []
+    medians = []
+    for c in time_cols:
+        series = pd.to_numeric(baseline_eval[c], errors='coerce').dropna()
+        if len(series) < 2:
+            raise ValueError(
+                f"Figure 6 : donnees insuffisantes pour la colonne '{c}' "
+                f"({len(series)} valeur(s) non nulle ; au moins 2 requises pour l'ecart-type)."
+            )
+        stds.append(float(series.std()))
+        medians.append(float(series.median()))
     colors_bar = ['#3498db', '#e74c3c', '#27ae60']
 
     x_pos = np.arange(len(components))
@@ -379,12 +440,19 @@ def fig6_timing_breakdown():
     ax.spines['top'].set_visible(False)
     ax.spines['right'].set_visible(False)
 
-    # Droite: Temps par catégorie
+    # Droite: Temps par catégorie — lus depuis baseline_dev39_metrics_v2.csv
     ax = axes[1]
-    cats = ['Unit_Confusion\n(n=13)', 'Multi_Model\n(n=9)', 'Supersession\n(n=17)']
-    retrieval = [0.378, 0.137, 0.157]
-    generation = [1.368, 1.596, 1.373]
-    total_t = [1.754, 1.733, 1.530]
+    cat_groups = ['Unit_Confusion', 'Multi_Model', 'Supersession']
+    cats = []
+    retrieval = []
+    generation = []
+    total_t = []
+    for cat in cat_groups:
+        cat_row = base_metrics[base_metrics['Group'] == cat].iloc[0]
+        cats.append(f"{cat}\n(n={int(cat_row['Total'])})")
+        retrieval.append(float(cat_row['Mean_Retrieval_Time_s']))
+        generation.append(float(cat_row['Mean_Generation_Time_s']))
+        total_t.append(float(cat_row['Mean_Total_Time_s']))
 
     x = np.arange(len(cats))
     width = 0.25
@@ -415,7 +483,7 @@ def main():
     print("GÉNÉRATION DES FIGURES POUR LE RAPPORT FINAL")
     print("=" * 60)
 
-    acc_df, adv_metrics, base_metrics, mcnemar = load_data()
+    acc_df, adv_metrics, base_metrics, mcnemar, baseline_eval = load_data()
 
     print("\nFigure 1: Accuracy globale...")
     fig1_global_accuracy(acc_df, adv_metrics, base_metrics)
@@ -433,7 +501,7 @@ def main():
     fig5_mcnemar_results(mcnemar)
 
     print("Figure 6: Décomposition des temps...")
-    fig6_timing_breakdown()
+    fig6_timing_breakdown(base_metrics, baseline_eval)
 
     print(f"\nToutes les figures sauvegardées dans: {FIG_DIR}")
     print("Terminé!")

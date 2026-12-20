@@ -55,9 +55,14 @@ def run_metrics_calculation():
     print("=" * 60)
 
     # Importer et exécuter extract_technical_metrics
-    from eval.extract_technical_metrics import main as extract_main
-    extract_main()
-    print("[OK] Metriques extraites et comparaisons CSV generees")
+    try:
+        from eval.extract_technical_metrics import main as extract_main
+        extract_main()
+        print("[OK] Metriques extraites et comparaisons CSV generees")
+    except Exception as e:
+        print(f"[ERREUR] Echec du calcul des metriques: {e}")
+        return False
+    return True
 
 
 def run_mcnemar_tests():
@@ -66,9 +71,14 @@ def run_mcnemar_tests():
     print("2. TESTS DE MCNEMAR + HOLM-BONFERRONI")
     print("=" * 60)
 
-    from eval.mcnemar_test import main as mcnemar_main
-    mcnemar_main()
-    print("[OK] Tests McNemar et Holm-Bonferroni effectues")
+    try:
+        from eval.mcnemar_test import main as mcnemar_main
+        mcnemar_main()
+        print("[OK] Tests McNemar et Holm-Bonferroni effectues")
+    except Exception as e:
+        print(f"[ERREUR] Echec des tests de McNemar: {e}")
+        return False
+    return True
 
 
 def run_figures():
@@ -224,16 +234,24 @@ def main():
     all_ok &= verify_category_distribution()
 
     if not all_ok:
-        print("\n⚠ Certaines vérifications ont échoué. Continuation...")
+        print("\n⚠ Certaines vérifications ont échoué — RÉSULTATS NON FIABLES, arrêt du pipeline.")
+        sys.exit(1)
 
     # Étape 2: Calculs métriques
-    run_metrics_calculation()
+    if not run_metrics_calculation():
+        print("\n⚠ Le calcul des métriques a échoué — arrêt du pipeline.")
+        sys.exit(1)
 
     # Étape 3: Tests statistiques
-    run_mcnemar_tests()
+    if not run_mcnemar_tests():
+        print("\n⚠ Les tests statistiques ont échoué — arrêt du pipeline.")
+        sys.exit(1)
 
     # Étape 4: Figures
-    run_figures()
+    figures_ok = run_figures()
+    if not figures_ok:
+        print("\n⚠ La génération des figures a échoué (matplotlib manquant ?). "
+              "Les métriques et tests statistiques restent valides.")
 
     print("\n" + "=" * 60)
     print("PIPELINE D'ÉVALUATION TERMINÉ")

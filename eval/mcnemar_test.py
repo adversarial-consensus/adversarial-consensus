@@ -210,6 +210,7 @@ def run_mcnemar_comparison(
         "asymptotic_chi2": round(chi2_asym, 4),
         "asymptotic_p_value": round(p_asym, 6),
         "recommended_method": recommended_method,
+        "recommended_p_exact": recommended_p,
         "recommended_p_value": round(recommended_p, 6),
         "significant_at_5pct": significant,
         "conclusion": (
@@ -242,14 +243,14 @@ def main():
     print(f"Baseline V2: {len(baseline_df)} questions")
     print(f"Adversarial: {len(adversarial_df)} questions")
 
-    # Comparaisons à effectuer
+    # Comparaisons Oracle (contexte Source_Excerpt côté adversarial)
     comparisons = [
         ("Strict_Correct_V2", "Strict_Correct_Single", "Baseline V2 vs Adversarial Single"),
         ("Strict_Correct_V2", "Strict_Correct_Revise", "Baseline V2 vs Adversarial Revise"),
         ("Strict_Correct_V2", "Strict_Correct_Judge", "Baseline V2 vs Adversarial Judge"),
     ]
 
-    results = []
+    oracle_results = []
 
     for base_col, adv_col, name in comparisons:
         print(f"\n{'='*70}")
@@ -257,7 +258,7 @@ def main():
         print(f"{'='*70}")
 
         result = run_mcnemar_comparison(baseline_df, adversarial_df, base_col, adv_col, name)
-        results.append(result)
+        oracle_results.append(result)
 
         print(f"  Total questions: {result['total_questions']}")
         print(f"  Baseline correct: {result['baseline_correct']}/{result['total_questions']} = {result['baseline_accuracy']:.2%}")
@@ -275,12 +276,53 @@ def main():
         print(f"  Significatif à 5%: {'OUI' if result['significant_at_5pct'] else 'NON'}")
         print(f"  Conclusion: {result['conclusion']}")
 
-    # Correction de Holm-Bonferroni pour les 3 comparaisons
+    # Comparaison homogène : Baseline V2 (RAG réel) vs Adversarial RAG V2 (RAG réel).
+    # Les deux systèmes ont reçu le même contexte ChromaDB, ce qui rend la
+    # comparaison plus homogène en contexte que les trois comparaisons Oracle.
+    # Cette homogénéité de contexte ne prouve pas la causalité : elle élimine
+    # seulement le confond « qualité du contexte » pour cette comparaison.
+    rag_path = ROOT / "results" / "adversarial_rag_v2" / "adversarial_dev39_evaluated.csv"
+    rag_result = None
+    if rag_path.exists():
+        rag_df = pd.read_csv(rag_path).rename(columns={"row_id": "ID", "strict": "Strict_Correct_RAG"})
+        print(f"\n{'='*70}")
+        print("Baseline V2 vs Adversarial RAG V2 (RAG réel — contexte homogène)")
+        print(f"{'='*70}")
+
+        rag_result = run_mcnemar_comparison(
+            baseline_df, rag_df,
+            baseline_col="Strict_Correct_V2",
+            adversarial_col="Strict_Correct_RAG",
+            comparison_name="Baseline V2 vs Adversarial RAG V2 (RAG réel)",
+        )
+        print(f"  Total questions: {rag_result['total_questions']}")
+        print(f"  Baseline correct: {rag_result['baseline_correct']}/{rag_result['total_questions']} = {rag_result['baseline_accuracy']:.2%}")
+        print(f"  Adversarial RAG correct: {rag_result['adversarial_correct']}/{rag_result['total_questions']} = {rag_result['adversarial_accuracy']:.2%}")
+        print(f"  Discordances:")
+        print(f"    b (Baseline wrong, Adv RAG correct): {rag_result['discordant_b']}")
+        print(f"    c (Baseline correct, Adv RAG wrong): {rag_result['discordant_c']}")
+        print(f"    Total discordant (b+c): {rag_result['total_discordant']}")
+        print(f"  Tests McNemar:")
+        print(f"    Exact binomial: p = {rag_result['exact_p_value']:.6f}")
+        print(f"    Continuity-corrected: chi2 = {rag_result['continuity_corrected_chi2']:.4f}, p = {rag_result['continuity_corrected_p_value']:.6f}")
+        print(f"    Asymptotic: chi2 = {rag_result['asymptotic_chi2']:.4f}, p = {rag_result['asymptotic_p_value']:.6f}")
+        print(f"  Méthode recommandée: {rag_result['recommended_method']}")
+        print(f"  p-value recommandée: {rag_result['recommended_p_value']:.6f}")
+        print(f"  Significatif à 5%: {'OUI' if rag_result['significant_at_5pct'] else 'NON'}")
+        print(f"  Conclusion: {rag_result['conclusion']}")
+    else:
+        print(f"\n[WARN] Adversarial RAG V2 introuvable, comparaison homogène ignorée: {rag_path}")
+
+    results = oracle_results + ([rag_result] if rag_result is not None else [])
+
+    # Correction de Holm-Bonferroni — famille unique de 4 tests.
+    # FIX : Holm est alimenté avec les p-values exactes
+    # non arrondies (recommended_p_exact), pas les valeurs arrondies à 6 décimales.
     print(f"\n{'='*70}")
-    print("CORRECTION DE HOLM-BONFERRONI (alpha=0.05, m=3)")
+    print("CORRECTION DE HOLM-BONFERRONI (alpha=0.05, famille de 4 tests)")
     print(f"{'='*70}")
 
-    raw_p_values = [r['recommended_p_value'] for r in results]
+    raw_p_values = [r["recommended_p_exact"] for r in results]
     holm_results = holm_bonferroni(raw_p_values, alpha=0.05)
 
     for i, (r, h) in enumerate(zip(results, holm_results)):
@@ -292,7 +334,7 @@ def main():
     output_dir = ROOT / "results" / "statistical_tests"
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    # Enrichir les résultats avec Holm
+    # Enrichir les résultats avec Holm (famille unique de 4 tests)
     for r, h in zip(results, holm_results):
         r["holm_raw_p"] = h["raw_p"]
         r["holm_adjusted_p"] = h["adjusted_p"]
@@ -311,12 +353,17 @@ def main():
         "Comparaison des prédictions binaires (correct/incorrect) sur les 39 questions DEV.",
         "Même évaluateur déterministe (Numeric Checker V2) pour les deux systèmes.",
         "",
-        "## Limite importante",
+        "## Limite importante (comparaisons Oracle)",
         "",
-        "> **ATTENTION** : Le Baseline utilise un contexte RAG (retrieval ChromaDB), tandis que",
-        "> les résultats Adversarial historiques utilisent un contexte Oracle (Source_Excerpt du Gold Standard).",
-        "> Le test compare les performances *observées* sur les mêmes questions, mais **ne permet pas",
-        "> d'isoler l'effet de l'architecture multi-agent** de l'effet de la qualité du contexte.",
+        "> **ATTENTION** : Pour les 3 comparaisons « Adversarial Single/Revise/Judge », le Baseline",
+        "> utilise un contexte RAG (retrieval ChromaDB), tandis que les résultats Adversarial utilisent",
+        "> un contexte Oracle (Source_Excerpt du Gold Standard). Le test compare les performances",
+        "> *observées* sur les mêmes questions, mais **ne permet pas d'isoler l'effet de l'architecture",
+        "> multi-agent** de l'effet de la qualité du contexte.",
+        "> La 4e comparaison, « Adversarial RAG V2 (RAG réel) », est **homogène en contexte**",
+        "> (ChromaDB des deux côtés) : les deux systèmes utilisent le même contexte de",
+        "> retrieval, ce qui élimine le confond « qualité du contexte » pour cette",
+        "> comparaison. Cette homogénéité ne prouve pas la causalité.",
         "",
         "## Résultats par comparaison",
         "",
@@ -347,20 +394,21 @@ def main():
             "",
         ])
 
-    # Section Holm-Bonferroni
+    # Section Holm-Bonferroni — famille unique de 4 tests (3 Oracle + 1 RAG).
     report_lines.extend([
-        "## Correction de Holm-Bonferroni (comparaisons multiples)",
+        "## Correction de Holm-Bonferroni (famille de 4 tests)",
         "",
-        "Trois comparaisons sont effectuées simultanément (m=3). La correction de Holm-Bonferroni ",
-        "contrôle le taux d'erreur de première espèce familial à α=0.05.",
+        "Les 4 comparaisons (3 Oracle + 1 RAG) sont traitées comme une seule famille (m=4). ",
+        "La correction de Holm-Bonferroni contrôle le taux d'erreur de première espèce familial à α=0.05.",
         "",
-        "| Comparaison | p brute | p ajustée (Holm) | Seuil Holm | Significatif |",
-        "|-------------|---------|------------------|------------|--------------|",
+        "| Comparaison | Famille | p brute | p ajustée (Holm) | Seuil Holm | Significatif |",
+        "|-------------|---------|---------|------------------|------------|--------------|",
     ])
 
     for r, h in zip(results, holm_results):
+        famille = "RAG réel" if "RAG" in r["comparison"] else "Oracle"
         report_lines.append(
-            f"| {r['comparison']} | {h['raw_p']:.6f} | {h['adjusted_p']:.6f} | "
+            f"| {r['comparison']} | {famille} | {h['raw_p']:.6f} | {h['adjusted_p']:.6f} | "
             f"{h['threshold']:.6f} | {'OUI' if h['significant'] else 'NON'} |"
         )
 
@@ -373,6 +421,20 @@ def main():
     for r, h in zip(results, holm_results):
         status = "**SIGNIFICATIF**" if h['significant'] else "non significatif"
         report_lines.append(f"- **{r['comparison']}** : p ajustée = {h['adjusted_p']:.6f} → {status} (α=0.05)")
+
+    report_lines.extend([
+        "",
+        "### Distinction : significativité brute vs après correction de plusieurs comparaisons",
+        "",
+        "La conclusion « significative » de la colonne *Conclusion (α=5%, sans correction multiple)*",
+        "se réfère à la p-value brute de chaque comparaison prise isolément. Après correction de",
+        "Holm-Bonferroni (famille de 4 tests, α familial = 0.05), seules les comparaisons dont la",
+        "p-value ajustée est ≤ 0.05 restent significatives.",
+        "",
+        "> Le résultat de la comparaison RAG est brute significative (p exact = 0.039062) mais **non**",
+        "> significative après correction de Holm : p ajustée = 0.078125 > 0.05.",
+        "",
+    ])
 
     report_lines.extend([
         "",

@@ -51,6 +51,33 @@ def safe_text(value) -> str:
     return str(value).strip()
 
 
+def to_bool(value, default: bool = False) -> bool:
+    """Convertit une valeur de flag en booléen fiable.
+
+    Les CSV stockent les booléens sous forme de chaînes ('True'/'False') :
+    un simple bool(value) traiterait la chaîne 'False' comme True — d'où
+    cette normalisation explicite. Les valeurs manquantes (NaN/None/'')
+    reviennent au défaut (non exclu).
+    """
+    if value is None:
+        return default
+    if isinstance(value, bool):
+        return value
+    try:
+        if pd.isna(value):
+            return default
+    except (TypeError, ValueError):
+        pass
+    if isinstance(value, (int, float)):
+        return bool(value)
+    text = str(value).strip().lower()
+    if text in ("true", "1", "yes", "y"):
+        return True
+    if text in ("false", "0", "no", "n", ""):
+        return False
+    return default
+
+
 def load_benchmark() -> pd.DataFrame:
     """Charge le benchmark Real Retrieval (39 lignes)."""
     if not BENCHMARK_CSV.exists():
@@ -177,7 +204,14 @@ def verify_alignment(benchmark: pd.DataFrame, gold_dev: pd.DataFrame) -> pd.Data
 
 
 def evaluate_merged(merged: pd.DataFrame) -> pd.DataFrame:
-    """Évalue chaque ligne avec le Numeric Checker V2."""
+    """Évalue chaque ligne avec le Numeric Checker V2.
+
+    Conserve les flags d'exclusion du benchmark (retrieval_excluded, judge_failed)
+    dans le DataFrame de résultats, normalisés en booléens fiables (cf. to_bool).
+    Ces flags alimentent l'exclusion du dénominateur dans print_summary, selon la
+    même logique que fsm/aggregate.py : une ligne est évaluable uniquement si
+    retrieval_excluded == False ET judge_failed == False.
+    """
     results = []
 
     for _, row in merged.iterrows():
@@ -188,6 +222,8 @@ def evaluate_merged(merged: pd.DataFrame) -> pd.DataFrame:
         distractor = safe_text(row["Distractor"]) if safe_text(row["Distractor"]) else None
         category = safe_text(row["Trap_Category"])
         question = safe_text(row["Question"])
+        retrieval_excluded = to_bool(row.get("retrieval_excluded", False))
+        judge_failed = to_bool(row.get("judge_failed", False))
 
         if not final_answer or final_answer.lower() == "nan":
             evaluation = {
@@ -221,34 +257,82 @@ def evaluate_merged(merged: pd.DataFrame) -> pd.DataFrame:
             "distractor_detected": bool(evaluation.get("distractor_detected", False)),
             "missing": evaluation.get("missing", {}),
             "extra": evaluation.get("extra", {}),
+            "retrieval_excluded": retrieval_excluded,
+            "judge_failed": judge_failed,
         })
 
     return pd.DataFrame(results)
 
 
-def print_summary(df: pd.DataFrame):
-    """Affiche le résumé des résultats."""
+def summarize_results(df: pd.DataFrame) -> dict:
+    """Calcule les statistiques sur les lignes évaluables uniquement.
+
+    Une ligne est évaluable si retrieval_excluded == False ET judge_failed == False
+    (même logique que fsm/aggregate.py). Les lignes exclues sortent du dénominateur ;
+    les exclusions sont comptées séparément pour chaque motif (une ligne avec les
+    deux flags True n'est exclue qu'une seule fois du dénominateur).
+    """
     total = len(df)
-    correct = int(df["strict"].sum())
-    incomplete = int((df["status"] == "incomplete").sum())
-    incorrect = int((df["status"] == "incorrect").sum())
-    accuracy = correct / total if total else 0.0
+
+    excluded_retrieval = (
+        df["retrieval_excluded"].map(to_bool).astype(bool)
+        if "retrieval_excluded" in df.columns
+        else pd.Series(False, index=df.index)
+    )
+    excluded_judge = (
+        df["judge_failed"].map(to_bool).astype(bool)
+        if "judge_failed" in df.columns
+        else pd.Series(False, index=df.index)
+    )
+    excluded_mask = excluded_retrieval | excluded_judge
+    evaluable_df = df[~excluded_mask]
+
+    evaluable = len(evaluable_df)
+    correct = int(evaluable_df["strict"].astype(bool).sum()) if evaluable else 0
+    incomplete = int((evaluable_df["status"] == "incomplete").sum())
+    incorrect = int((evaluable_df["status"] == "incorrect").sum())
+
+    by_category = {}
+    for cat in ["Unit_Confusion", "Multi_Model", "Supersession"]:
+        sub = evaluable_df[evaluable_df["category"] == cat]
+        if not sub.empty:
+            c = int(sub["strict"].astype(bool).sum())
+            t = len(sub)
+            by_category[cat] = {"correct": c, "total": t, "accuracy": (c / t) if t else 0.0}
+
+    return {
+        "total": total,
+        "evaluable": evaluable,
+        "excluded_retrieval": int(excluded_retrieval.sum()),
+        "excluded_judge": int(excluded_judge.sum()),
+        "excluded_total": int(excluded_mask.sum()),
+        "correct": correct,
+        "incomplete": incomplete,
+        "incorrect": incorrect,
+        "accuracy": (correct / evaluable) if evaluable else 0.0,
+        "by_category": by_category,
+    }
+
+
+def print_summary(df: pd.DataFrame):
+    """Affiche le résumé des résultats (lignes évaluables uniquement)."""
+    s = summarize_results(df)
 
     print("\n" + "=" * 60)
     print("RESULTATS EVALUATION REAL RETRIEVAL (Numeric Checker V2)")
     print("=" * 60)
-    print(f"Total questions : {total}")
-    print(f"Correctes (strict) : {correct} ({accuracy:.2%})")
-    print(f"Incomplètes : {incomplete}")
-    print(f"Incorrectes : {incorrect}")
+    print(f"Total questions : {s['total']}")
+    print(f"Questions évaluables : {s['evaluable']} "
+          f"(exclues : retrieval_excluded={s['excluded_retrieval']}, "
+          f"judge_failed={s['excluded_judge']}, "
+          f"au moins un motif={s['excluded_total']})")
+    print(f"Correctes (strict) : {s['correct']}/{s['evaluable']} ({s['accuracy']:.2%})")
+    print(f"Incomplètes : {s['incomplete']}")
+    print(f"Incorrectes : {s['incorrect']}")
 
     print("\nPar catégorie :")
-    for cat in ["Unit_Confusion", "Multi_Model", "Supersession"]:
-        sub = df[df["category"] == cat]
-        if not sub.empty:
-            c = int(sub["strict"].sum())
-            t = len(sub)
-            print(f"  {cat}: {c}/{t} = {c/t:.2%}")
+    for cat, stats in s["by_category"].items():
+        print(f"  {cat}: {stats['correct']}/{stats['total']} = {stats['accuracy']:.2%}")
 
 
 def compare_with_existing(new_df: pd.DataFrame, existing_path: Path):
