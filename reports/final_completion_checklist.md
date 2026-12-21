@@ -81,7 +81,7 @@
 | "or" ≡ "whichever first" | 64 | Equivalence for alternative quantities | 3 | ✅ |
 | Strict Distractor | 10 | Distractor inclusion = incorrect | 2 | ✅ |
 
-**Test Suite:** 69 tests (50 numeric_checker + 19 Holm-Bonferroni) — **ALL PASS**
+**Test Suite:** 69 tests (Numeric Checker V2 + Holm-Bonferroni) — **ALL PASS**
 
 ---
 

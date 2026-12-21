@@ -15,8 +15,6 @@ Ce document récapitule l'intégralité de ma contribution : fichiers développ�
 | Fichier | Statut | Rôle |
 |---|---|---|
 | `eval/numeric_checker_v2.py` | Développé | **Auto-grader V2** — évaluateur déterministe (le livrable central) |
-| `eval/numeric_checker.py` | Développé | Auto-grader V1 (prédécesseur, rough checker) |
-| `eval/numeric_checker_old.py`, `eval/numeric_checker_backup.py`, `eval/numeric_checker_before_correction.py` | Développés | Versions historiques conservées pour traçabilité d'audit |
 | `eval/mcnemar_test.py` | Développé | Test de McNemar exact binomial + correction de Holm-Bonferroni (step-down, max cumulatif) |
 | `eval/run_evaluation.py` | Développé | **Point d'entrée du pipeline offline en 6 étapes** (`python -m eval.run_evaluation`) — zéro appel modèle |
 | `eval/extract_technical_metrics.py` | Développé | Extraction des métriques globales/par catégorie + intervalles de Wilson 95% |
@@ -44,7 +42,7 @@ Ce document récapitule l'intégralité de ma contribution : fichiers développ�
 
 ### 1.4 Scripts d'exploration et de vérification (racine, usage ponctuel)
 
-`analyser_erreurs.py`, `inspecter_dataset.py`, `inspecter_multimodel.py`, `inspecter_reponses_multimodel.py`, `inspecter_supersession.py`, `verifier_categories.py`, `verifier_grader_60.py`, `test_numeric_checker.py`, `test_supersession_rules.py` — scripts d'inspection du Gold Standard et de vérification du grader pendant le développement.
+`analyser_erreurs.py`, `inspecter_dataset.py`, `inspecter_multimodel.py`, `inspecter_reponses_multimodel.py`, `inspecter_supersession.py`, `verifier_categories.py`, `verifier_grader_60.py` — scripts d'inspection du Gold Standard et de vérification du grader pendant le développement.
 
 ### 1.5 Rapports rédigés (`reports/`) — 13 documents
 

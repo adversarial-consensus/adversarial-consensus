@@ -24,7 +24,6 @@ All four team members have delivered functional, tested components. The evaluati
 | Fichier | Statut | Rôle |
 |---------|--------|------|
 | `eval/numeric_checker_v2.py` | ✅ Développé | Auto-grader V2 déterministe (livrable central) |
-| `eval/numeric_checker.py` | ✅ Développé | V1 (prédécesseur) |
 | `eval/mcnemar_test.py` | ✅ Développé | McNemar exact binomial + Holm-Bonferroni |
 | `eval/run_evaluation.py` | ✅ Développé | Pipeline offline 6 étapes (zéro appel modèle) |
 | `eval/extract_technical_metrics.py` | ✅ Développé | Métriques + intervalles Wilson 95% |

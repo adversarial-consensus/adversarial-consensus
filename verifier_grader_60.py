@@ -2,7 +2,7 @@
 from pathlib import Path
 import pandas as pd
 
-from eval.numeric_checker import evaluate_answer
+from eval.numeric_checker_v2 import evaluate_answer
 
 
 # --------------------------------------------------
