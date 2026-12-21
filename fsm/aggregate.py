@@ -1,7 +1,7 @@
-"""fsm/aggregate.py — Aggregation helpers for debate results (stub until Salma's auto-grader integrates).
+"""fsm/aggregate.py - Aggregation helpers for debate results.
 
-This module provides a stub `aggregate_debate_results` function that computes
-match-rate statistics and reports judge failures separately.
+This module provides aggregation statistics, separating judge failures
+and retrieval exclusions.
 """
 from __future__ import annotations
 from typing import TypedDict
@@ -25,9 +25,7 @@ class AggregateReport(TypedDict):
 def aggregate_debate_results(states: list[DebateState]) -> AggregateReport:
     """Aggregate final DebateState dicts into summary statistics.
 
-    STUB: This is a placeholder until Salma's deterministic numeric-match
-    auto-grader (eval/numeric_checker.py) is integrated. Currently computes
-    match-rate statistics ONLY over rows where judge_failed=False.
+    This helper reports aggregation statistics for debate results. It separates judge-failed and retrieval-excluded rows, and computes match-rate statistics over eligible rows.
 
     Args:
         states: List of final DebateState dicts from graph.invoke() runs.

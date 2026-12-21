@@ -1,0 +1,13 @@
+﻿Configuration,Group,Total,Correct,Incorrect,Incomplete,Accuracy,Wilson_95_Lower,Wilson_95_Upper,Distractor_Detected
+Single,GLOBAL,39,34,3,2,0.8718,0.7329,0.944,2
+Single,Unit_Confusion,13,10,1,2,0.7692,0.4974,0.9182,1
+Single,Multi_Model,9,8,1,0,0.8889,0.565,0.9801,0
+Single,Supersession,17,16,1,0,0.9412,0.7302,0.9895,1
+Revise,GLOBAL,39,30,7,2,0.7692,0.6166,0.8735,2
+Revise,Unit_Confusion,13,8,3,2,0.6154,0.3552,0.8229,2
+Revise,Multi_Model,9,7,2,0,0.7778,0.4526,0.9368,0
+Revise,Supersession,17,15,2,0,0.8824,0.6566,0.9671,0
+Judge,GLOBAL,39,36,1,2,0.9231,0.7968,0.9735,1
+Judge,Unit_Confusion,13,10,1,2,0.7692,0.4974,0.9182,1
+Judge,Multi_Model,9,9,0,0,1.0,0.7008,1.0,0
+Judge,Supersession,17,17,0,0,1.0,0.8157,1.0,0

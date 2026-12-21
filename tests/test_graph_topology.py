@@ -493,3 +493,40 @@ def test_graph_r1_summary_truncated_when_over_450_chars():
     assert summary.endswith("..."), "truncated summary must end with ellipsis"
     assert "Judge R1:" in summary
     assert "Final:" in summary
+
+def test_aggregate_excludes_retrieval_excluded_rows():
+    """Retrieval-excluded rows must not contribute to resolved match rates."""
+    states = [
+        {
+            "row_id": "R1",
+            "judge_failed": False,
+            "retrieval_excluded": False,
+            "judge_out": JudgeOutput(
+                independent_derivation="x",
+                final_answer="400 hours",
+                matches_generator=True,
+                matches_prosecutor_claim=True,
+                reason="ok",
+            ),
+        },
+        {
+            "row_id": "R2",
+            "judge_failed": False,
+            "retrieval_excluded": True,
+        },
+        {
+            "row_id": "R3",
+            "judge_failed": True,
+            "retrieval_excluded": False,
+        },
+    ]
+
+    report = aggregate_debate_results(states)
+
+    assert report["retrieval_excluded_count"] == 1
+    assert report["retrieval_excluded_row_ids"] == ["R2"]
+    assert report["judge_failed_count"] == 1
+    assert report["judge_failed_row_ids"] == ["R3"]
+    assert report["resolved_count"] == 1
+    assert report["matches_generator_rate"] == 1.0
+    assert report["matches_prosecutor_claim_rate"] == 1.0
