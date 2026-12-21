@@ -174,7 +174,7 @@ If truth has versions/tolerances â†’ compares them.
 | TestEvaluateAnswer | 7 | Empty, UC correct, ID 10 (2), ID 100, ID 24, ID 64 |
 | TestNonRegression | 4 | Tolerances, dates, quantities, non-tolerance distractors |
 | TestHolmBonferroni | 13 | Comprehensive (see below) |
-| **TOTAL** | **63** | **All PASS** |
+| **TOTAL** | **69** | **All PASS** |
 
 ---
 
@@ -246,7 +246,7 @@ If truth has versions/tolerances â†’ compares them.
 **Numeric Checker V2 is production-ready for DEV evaluation.**
 
 - All 4 targeted fixes implemented and tested
-- 63 unit tests pass (including 13 comprehensive Holm-Bonferroni tests)
+- 69 unit tests pass (including 13 comprehensive Holm-Bonferroni tests)
 - No regressions introduced
 - Behavior documented and auditable
 - Edge cases handled (empty input, p=0, p=1, invalid p-values, cumulative max, step-down)

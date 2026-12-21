@@ -1,7 +1,7 @@
 ﻿# Test Verification Report â€” 5 Skipped Tests Documented
 
 **Date:** 2026-12-10
-**Total Tests:** 118 collected (113 passed, 5 skipped, 0 failed)
+**Total Tests:** 138 collected (133 passed, 5 skipped, 0 failed)
 
 ---
 
@@ -105,15 +105,16 @@ The tests use **real Groq API** because:
 
 ## Passed Tests Verification (113 tests)
 
-All 113 non-skipped tests pass:
+All 133 non-skipped tests pass:
 
 | Module | Tests | Coverage |
 |--------|-------|----------|
-| `test_gate.py` | 13 | Citation gate, normalization, PDF line-break rejoin |
-| `test_graph_topology.py` | 13 | FSM routing paths, invariants, aggregate behavior |
-| `test_numeric_checker_v2.py` | 63 | 4 targeted fixes + non-regression + 13 Holm-Bonferroni |
-| `test_parsing.py` | 14 | JSON extraction, validation retry, context truncation |
-| **Total** | **113** | **All PASS** |
+| `test_gate.py` | 15 | Citation gate, normalization, PDF line-break rejoin |
+| `test_graph_topology.py` | 16 | FSM routing paths, invariants, aggregate behavior |
+| `test_numeric_checker_v2.py` | 69 | 4 targeted fixes + non-regression + Holm-Bonferroni |
+| `test_parsing.py` | 15 | JSON extraction, validation retry, context truncation |
+| `test_evaluate_real_retrieval.py` | 18 | Reproducibility evaluation of adversarial RAG V2 (NEW) |
+| **Total** | **133** | **All PASS** |
 
 ---
 

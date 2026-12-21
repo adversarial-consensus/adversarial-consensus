@@ -59,7 +59,7 @@ Ce document récapitule l'intégralité de ma contribution : fichiers développ�
 | `pipeline_audit.md` | Audit du pipeline (7 étapes) + risque imports non protégés |
 | `integration_prep.md` | Contrats d'interface avec Rihab / Ismail / Soufiane |
 | `benchmarking_documentation.md` | Instrumentation mesurée vs scripts prêts vs manquant |
-| `test_verification.md` | Statut de la suite : 118 collectés, 113 pass, 5 skip, 0 fail |
+| `test_verification.md` | Statut de la suite : 138 collectés, 133 pass, 5 skip, 0 fail |
 | `final_completion_checklist.md` | Checklist finale des 10 tâches QA |
 | `adversarial_rag_v2/adversarial_rag_v2_evaluation.md` | Évaluation adversariale RAG V2 (29/39) |
 | `adversarial_rag_v2/mcnemar_statistical_supplement.md` | Supplément statistique McNemar exact (p=0.03906) |
@@ -342,7 +342,7 @@ Avec 9 paires discordantes, la puissance est limitée ; le résultat à α=0.05 
 
 ### 8.3 État de la suite de tests
 
-**118 tests collectés, 113 pass, 5 skip, 0 fail.** Les 5 skippés sont les scénarios Stage 8 de Soufiane (`tests/test_judge_reliability.py`), bloqués sur `GROQ_API_KEY` — ce sont des tests **non exécutés**, pas des tests passés. Mon module : `tests/test_numeric_checker_v2.py`, **69/69 pass** (exécuté et re-vérifié le 2026-12-11 : `69 passed in 1.80s`).
+**138 tests collectés, 133 pass, 5 skip, 0 fail.** Les 5 skippés sont les scénarios Stage 8 de Soufiane (`tests/test_judge_reliability.py`), bloqués sur `GROQ_API_KEY` — ce sont des tests **non exécutés**, pas des tests passés. Mon module : `tests/test_numeric_checker_v2.py`, **69/69 pass** (exécuté et re-vérifié le 2026-12-11 : `69 passed in 1.80s`).
 
 ---
 
@@ -417,7 +417,7 @@ Entrées : `results/baseline_integration_v2/baseline_dev39_evaluated_v2.csv`, `r
 | **McNemar RAG V2 vs Base V2** | b=8, c=1, **p exact = 0.03906**, +17.9 pp |
 | Pilotes oracle (Single / Revise / Judge) | 87.2% / 76.9% / 92.3% (confond oracle, lecture non causale) |
 | Holm (m=3) | Judge 0.0016 et Single 0.0084 significatifs ; Revise 0.0963 non |
-| Tests | 69/69 checker-V2 ; suite totale 113 pass / 5 skip / 0 fail |
+| Tests | 69/69 checker-V2 ; suite totale 133 pass / 5 skip / 0 fail |
 | Timing baseline | 0.226 s retrieval + 1.423 s génération = 1.651 s/question |
 
 ---

@@ -155,14 +155,15 @@
 
 ### 9. ✅ Test Verification
 **File:** `reports/test_verification.md`  
-**Results:** 118 collected, 113 passed, 5 skipped, 0 failed
+**Results:** 138 collected, 133 passed, 5 skipped, 0 failed
 
 | Module | Tests | Status |
 |--------|-------|--------|
-| test_gate.py | 13 | ✅ All PASS |
-| test_graph_topology.py | 13 | ✅ All PASS |
-| test_numeric_checker_v2.py | 63 | ✅ All PASS |
-| test_parsing.py | 14 | ✅ All PASS |
+| test_gate.py | 15 | ✅ All PASS |
+| test_graph_topology.py | 16 | ✅ All PASS |
+| test_numeric_checker_v2.py | 69 | ✅ All PASS |
+| test_parsing.py | 15 | ✅ All PASS |
+| test_evaluate_real_retrieval.py | 18 | ✅ All PASS |
 | test_judge_reliability.py | 5 | ⏭️ SKIPPED (GROQ_API_KEY not set) |
 
 **Skipped Tests:** Documented with root cause, purpose, and enablement instructions.
