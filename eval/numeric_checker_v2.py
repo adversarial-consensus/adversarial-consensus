@@ -442,11 +442,15 @@ def evaluate_unit_confusion(truth, answer, question=""):
     answer_has_whichever = any(c in answer_text for c in ["whichever occurs first", "whichever occurs later"])
 
     if truth_has_alternatives and answer_has_whichever:
-        # Filtrer "whichever occurs first/later" des conditions prédites
-        # car elles sont sémantiquement équivalentes au "or" de la vérité
+        # Filtrer "whichever occurs first/later" des deux côtés car elles
+        # sont sémantiquement équivalentes au "or" de la vérité. Le filtre
+        # doit s'appliquer à la vérité ET à la réponse : sinon une vérité
+        # qui contient déjà "whichever occurs first" crée une différence
+        # artificielle (missing condition) sur une comparaison truth-vs-itself.
         filtered_predicted = [c for c in predicted_conditions if c not in ("whichever occurs first", "whichever occurs later")]
+        filtered_expected = [c for c in expected_conditions if c not in ("whichever occurs first", "whichever occurs later")]
         missing["conditions"], extra["conditions"] = compare_lists(
-            expected_conditions,
+            filtered_expected,
             filtered_predicted,
         )
     else:
