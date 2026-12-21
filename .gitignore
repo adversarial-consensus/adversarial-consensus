@@ -68,8 +68,10 @@ results/*
 !results/dev_results_ablation39.csv
 !results/dev_benchmark_*.csv
 
+!results/adversarial_rag_v2/
 !results/adversarial_rag_v2/adversarial_dev39_evaluated.csv
 !results/adversarial_rag_v2/adversarial_dev39_evaluated_REPRODUCED.csv
+!results/adversarial_rag_v2/README.md
 !results/adversarial_numeric_v2/adversarial_dev39_evaluated.csv
 !results/adversarial_numeric_v2/adversarial_dev39_metrics.csv
 !results/adversarial_numeric_v2/baseline_vs_adversarial_comparison.csv
