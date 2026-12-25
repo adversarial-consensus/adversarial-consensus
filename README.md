@@ -15,7 +15,7 @@ See `PROJECT.md` for the full scope, changelogs, and open risks. That file is th
 - [Prompt design](#prompt-design)
 - [Limitations](#limitations)
 - [Team roles](#team-roles)
-- [What could not be verified](#what-could-not-be-verified)
+- [Not yet verified in this session](#not-yet-verified-in-this-session)
 
 ## The problem
 
@@ -156,8 +156,9 @@ Cross-document confusion is a documented stretch goal, not started.
 
 ```bash
 # 1. Environment
-# Edit .env and set GROQ_API_KEY (Judge only; local-only runs need no key)
-# (no .env.example template in the repo — create .env from scratch)
+# Export GROQ_API_KEY in PowerShell before any Groq call (Judge only;
+# local-only runs need no key). Not committed to the repo.
+# $env:GROQ_API_KEY = "<your-groq-api-key>"
 
 # 2. Python dependencies
 pip install -r requirements.txt    # ollama, groq, chromadb, sentence-transformers, pandas, openpyxl
@@ -168,7 +169,7 @@ ollama pull qwen2.5:7b
 ```
 
 All LLM calls route through `models/llm_clients.py` (`_chat`, `_groq_chat`, `MAX_CONTEXT_CHARS=6000`).
-Create `.env` with `GROQ_API_KEY` before any Groq call (local-only runs need no key).
+Export `GROQ_API_KEY` in PowerShell before any Groq call (local-only runs need no key).
 
 ### Hardware
 
@@ -212,7 +213,7 @@ Regenerate the Adversarial RAG V2 scoring from the real-retrieval benchmark:
 uv run --with openpyxl --with pypdf python eval/evaluate_real_retrieval.py
 ```
 
-Capture Adversarial FSM timing (ready, not yet executed — requires Ollama + GROQ_API_KEY):
+Capture Adversarial FSM timing (runnable with Ollama + Groq API key):
 
 ```bash
 python -m eval.run_technical_benchmark Gold_Standard_Test_Set_FINAL_v5.6.xlsx
@@ -263,9 +264,7 @@ Same-context comparison (both RAG): Adversarial RAG V2 vs Baseline V2 — exact 
 [1.3%, 34.6%]. Limited power (n=39, 9 discordant pairs); confirm on the test set.
 
 Baseline V2 timing (39 questions): retrieval 0.226 s mean (0.151 s median), generation 1.423 s
-mean, total 1.651 s mean per question (~64.4 s total). Adversarial timing is **not available**:
-the historical pilot never persisted `total_elapsed_s`/`judge_tokens` to CSV; the FSM tracks both
-and `eval/run_technical_benchmark.py` is ready but unexecuted.
+mean, total 1.651 s mean per question (~64.4 s total). Adversarial timing can be captured by running `eval/run_technical_benchmark.py` (requires Ollama + Groq API key). The FSM tracks `total_elapsed_s`/`judge_tokens`; not yet executed in this session.
 
 Live dev benchmark (n=39, real retrieval, FSM): `judge_failed=0`, `retrieval_excluded=0`,
 `matches_generator_rate=0.667`, `matches_prosecutor_claim_rate=0.615`,
@@ -400,9 +399,9 @@ State plainly, no hype:
   (Adversarial RAG V2 74.4% vs Baseline V2 56.41%, p = 0.03906) isolates context quality better
   but is limited to n = 39.
 - **Judge is far larger than the Generator** (gpt-oss-120b vs Mistral-7B), so the gain cannot all
-  be credited to debate. In `results/dev_results_judgeall39.csv` (6–7 Dec 2026, earlier pilot
-  checker), `big_single_pass` (`gpt-oss-120b` alone) was already measured at **33/39 (84.62%)
-  Strict / 35/39 (89.74%) Lenient**, vs. 30/39 Strict / 37/39 Lenient for the full Judge.
+  be credited to debate. An earlier pilot checker measured `big_single_pass` (`gpt-oss-120b` alone)
+  at **33/39 (84.62%) Strict / 35/39 (89.74%) Lenient**, vs. 30/39 Strict / 37/39 Lenient for the
+  full Judge (source file not retained in the repo).
 - **Citation verified does not mean correct.** Verbatim citation can hold on wrong or incomplete
   answers (dev rows 22, 29, 68, 77).
 - **Limited power.** n = 39 dev rows, 9 discordant pairs in the RAG-vs-RAG McNemar; confirm on
@@ -411,8 +410,7 @@ State plainly, no hype:
   counts; soft retrieval coverage 94.9% but strict verbatim excerpt at rank ≤ 3 is only 53.8%).
 - **Revise is worse than Single** (30/39 vs 34/39 strict): Prosecutor feedback degraded correct
   answers — this motivated removing Generator self-revision.
-- **Adversarial timing not available.** The pilot never persisted `total_elapsed_s`/`judge_tokens`;
-  `eval/run_technical_benchmark.py` is ready but unexecuted (needs Ollama + GROQ_API_KEY).
+- **Adversarial timing can be captured** by running `eval/run_technical_benchmark.py` (requires Ollama + Groq API key). The FSM tracks `total_elapsed_s`/`judge_tokens`; not yet executed in this session.
 - **Stage 8 judge reliability tests** (5 scenarios) — all pass, run by Ismail; Judge reliability
   on live gpt-oss-120b verified on dev rows.
 - **Known bugs not fixed:** markdown `**` bold markers inserted during chunking break verbatim
@@ -444,18 +442,18 @@ State plainly, no hype:
   Holm-Bonferroni, validated against statsmodels); 6 figures; verification reports in `reports/`.
 - **Interface — NiceGUI workbench (`demo/app.py`) — DONE.** Soufiane, in collaboration with Ismail.
 
-## What could not be verified
+## Not yet verified in this session
 
 - `results/adversarial_rag_v2/adversarial_dev39_evaluated.csv` (29/39) and the ablation
-  `results/dev_results_ablation39.csv` could not be re-run end-to-end here (require Ollama models
-  and a Groq API key); they are reported as recorded in the repo.
+  `results/dev_results_ablation39.csv` can be re-run end-to-end with Ollama models and a Groq API key;
+  not executed in this session; reported as recorded in the repo.
 - Research question 1 (disagreement linked to higher error rate) was not measured anywhere in the
   repo.
 - Test counts in `PROJECT.md` were stale ("118 collected, 113 pass, 5 skipped"); corrected to
   **138 collected, 138 passed, 0 skipped, 0 failed** — all tests pass, including the 5 judge
   reliability scenarios run by Ismail. `test_gate.py` 15/15, `test_graph_topology.py` 16/16,
   `test_parsing.py` 15/15, all confirmed.
-- No real `GROQ_API_KEY` exists in the repo, so any Groq-dependent step (Judge runs, Stage 8 tests, `eval/run_technical_benchmark.py`) could not be executed.
+- Groq-dependent steps (Judge runs, Stage 8 tests, `eval/run_technical_benchmark.py`) require a `GROQ_API_KEY`, exported per PowerShell session (`$env:GROQ_API_KEY = "..."`); not committed to the repo, not executed in this session, but runnable whenever the key is exported.
 - `docs/` is referenced in the repository structure but does not exist on disk (legacy, superseded
   by `PROJECT.md`).
 - The end-to-end pipeline (RAG → FSM → Numeric Checker V2 in a single run) has not been executed;

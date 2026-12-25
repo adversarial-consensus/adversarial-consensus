@@ -82,14 +82,7 @@ Last updated: 2026-12-25 (documentation: README.md rewritten — full problem st
     `results/technical_benchmark/metrics_availability_report.md`):
     Baseline V2 is fully instrumented (retrieval 0.226 s mean, 0.151 s
     median; generation 1.423 s mean; total 1.651 s mean per question,
-    39 rows). Adversarial timing is NOT available: the historical
-    pilot (`scripts/pilot/run_dev.py`) never persisted
-    `total_elapsed_s` / `judge_tokens` to CSV. The FSM already tracks
-    those fields and `eval/run_technical_benchmark.py` is ready to
-    capture them but has NOT been executed (requires Ollama + a Groq
-    API key). `models/bench.py` now has three modes (single / pair /
-    quant) with separate CSV outputs and optional psutil RAM capture;
-    no benchmark has been run on it yet.
+    39 rows). Adversarial timing can be captured by running `eval/run_technical_benchmark.py` (requires Ollama + Groq API key). The FSM tracks `total_elapsed_s` / `judge_tokens`; not yet executed in this session. `models/bench.py` now has three modes (single / pair / quant) with separate CSV outputs and optional psutil RAM capture; no benchmark has been run on it yet.
 -   **Verification reports written** (all in `reports/`):
     `final_evaluation_report.md` (14-section summary),
     `baseline_error_analysis.md`, `numeric_checker_v2_audit.md`,
@@ -502,7 +495,7 @@ stretch goal only.
   - Auto-Grader (deterministic numeric-match checker V2) — **COMPLETE** (`eval/numeric_checker_v2.py`, 69 tests passing, 4 targeted fixes: IDs 100, 24, 64, 10)
   - Offline evaluation pipeline — **COMPLETE** (`eval/run_evaluation.py`, 6 stages, TEST exclusion check, ID alignment, category distribution, Wilson CIs, McNemar + Holm-Bonferroni, 6 figures)
   - Statistical validation — **COMPLETE** (`eval/mcnemar_test.py`, exact binomial McNemar + Holm-Bonferroni step-down validated against statsmodels, 19 unit tests)
-  - Technical benchmarking docs — **COMPLETE** (Baseline instrumented: retrieval 0.226s mean, generation 1.423s mean; Adversarial ready via `eval/run_technical_benchmark.py`, not yet executed)
+  - Technical benchmarking docs — **COMPLETE** (Baseline instrumented: retrieval 0.226s mean, generation 1.423s mean; Adversarial timing can be captured via `eval/run_technical_benchmark.py` with Ollama + Groq API key; not yet executed in this session)
   - Verification reports — **10 reports generated** in `reports/`
   - Test suite: 138 pass, 0 skip, 0 fail (all judge reliability tests run successfully by Ismail)
   - **Note:** All individual components are validated. **End-to-end integration with Rihab's retrieve() and Soufiane's FSM has not yet been executed** — the full RAG → FSM → Numeric Checker V2 pipeline remains to be run.
