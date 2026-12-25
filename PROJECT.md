@@ -444,10 +444,11 @@ stretch goal only.
         never arrived).
 12. [x] Row 81 question/answer mismatch — RESOLVED, rewritten and
         verified.
-13. [~] Generator/Judge model-name drift from the original pitch —
-        CONFIRMED by the team, reasoning documented in Stack above.
-        STILL TO DO: actually update the proposal/slides shown to the
-        professor — flagged repeatedly, not yet executed.
+13. [x] Generator/Judge model-name drift from the original pitch —
+        RESOLVED in documentation and final report (`mistral:7b` replaces
+        `Llama-3.1-8B-Instruct`; `openai/gpt-oss-120b` via Groq replaces
+        `llama-3.3-70b-versatile`). Verify slides match before final
+        presentation.
 14. [ ] Groq free-tier limits — keep Judge prompts short, pace calls,
         one key per member.
 15. [~] Pilot run (instrumented by Ismail) confirmed 3 distinct
@@ -476,7 +477,7 @@ stretch goal only.
 ## Team
 
 - **Soufiane — Orchestration & Agent Logic**
-  - LangGraph StateGraph (debate FSM) — **BUILT on `agents/debate-loop`** (`fsm/graph.py`, `fsm/aggregate.py`; Stage 6 test complete, 16/16)
+  - LangGraph StateGraph debate FSM — **BUILT on `agents/debate-loop`** (`fsm/graph.py`, `fsm/aggregate.py`; Stage 6 test complete, 16/16)
   - Prompt engineering for all 3 agents & deterministic citation gate — **DONE on `agents/debate-loop`** (`prompts/{generator,prosecutor,judge}.md`, `schemas/outputs.py`, `agents/{generator,prosecutor,judge}.py`, `fsm/gate.py` + 15/15 tests in `tests/test_gate.py`)
   - Judge reliability test — **TEST INFRASTRUCTURE COMPLETE** (`tests/test_judge_reliability.py`: 5 scenarios on `dev` rows, all pass, run by Ismail)
   - RAG integration: Rihab's `retrieve()` wired into `generator_node` in `fsm/graph.py` — **DONE on `agents/debate-loop`** (`raw_retrieved_context` vs `truncated_context` kept separate, `retrieval_quality_flag` computed, `retrieval_excluded` short-circuit added)

@@ -400,8 +400,9 @@ State plainly, no hype:
   (Adversarial RAG V2 74.4% vs Baseline V2 56.41%, p = 0.03906) isolates context quality better
   but is limited to n = 39.
 - **Judge is far larger than the Generator** (gpt-oss-120b vs Mistral-7B), so the gain cannot all
-  be credited to debate; a bigger-model effect (e.g. `big_single_pass` in `models/llm_clients.py`)
-  was never measured.
+  be credited to debate. In `results/dev_results_judgeall39.csv` (6–7 Dec 2026, earlier pilot
+  checker), `big_single_pass` (`gpt-oss-120b` alone) was already measured at **33/39 (84.62%)
+  Strict / 35/39 (89.74%) Lenient**, vs. 30/39 Strict / 37/39 Lenient for the full Judge.
 - **Citation verified does not mean correct.** Verbatim citation can hold on wrong or incomplete
   answers (dev rows 22, 29, 68, 77).
 - **Limited power.** n = 39 dev rows, 9 discordant pairs in the RAG-vs-RAG McNemar; confirm on
