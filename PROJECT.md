@@ -22,7 +22,6 @@ Last updated: 2026-12-25 (documentation: README.md rewritten — full problem st
     - **Discordant pairs:** 8/9 favor Adversarial, mostly Unit_Confusion and Multi_Model where debate resolves ambiguities.
     - **Risk difference:** 17.9 pp (95% exact CI [1.3%, 34.6%]).
     - **Caveat:** n=39 (9 discordant) has limited power; confirm on 21-row TEST set.
--   **Test count correction:** PROJECT.md previously stated 63 tests; actual is 69 (6 additional Holm-Bonferroni edge cases: cumulative_max, early_non_significant, empty_input, p=0, p=1, invalid_p_values). **CORRECTED throughout this document.**
 -   **Unicode handling:** Fixed encoding issues in PowerShell by writing to UTF-8 files instead of direct print.
 -   **Baseline V1 vs V2 comparison on the 39 DEV questions** (context:
     real RAG retrieval via ChromaDB, k=10, 6,000-char budget; model
@@ -392,11 +391,11 @@ stretch goal only.
 - Eval: deterministic numeric-match checker = PRIMARY metric. **BUILT AND
   TESTED** (Salma): `eval/numeric_checker_v2.py` (69 tests passing, 4
   targeted fixes). The offline evaluation pipeline (`eval/run_evaluation.py`)
-  integrates it end-to-end. **Integration with Rihab's retrieve() and
-  Soufiane's FSM has not yet been executed** — components are individually
-  validated; the full RAG → FSM → Numeric Checker V2 pipeline remains to
-  be run. RESOLVED: no range-typed gold answers remain in the final
-  60-row set.
+  integrates it end-to-end. **End-to-end integration (RAG → FSM → Numeric
+  Checker V2) executed end-to-end in a single pipeline run via
+  `eval/run_end_to_end.py` on all 39 DEV rows (Ismail, 2026-12-25):
+  30/39 Strict correct (76.92%). RESOLVED: no range-typed gold answers remain
+  in the final 60-row set.
 - Judge reliability test: known-answer set incl. Prosecutor raising a
   FALSE objection on an already-correct answer — does Judge resist it
   — **TEST INFRASTRUCTURE COMPLETE** (Soufiane, Stage 8): 5 scenarios
@@ -498,7 +497,7 @@ stretch goal only.
   - Technical benchmarking docs — **COMPLETE** (Baseline instrumented: retrieval 0.226s mean, generation 1.423s mean; Adversarial timing can be captured via `eval/run_technical_benchmark.py` with Ollama + Groq API key; not yet executed in this session)
   - Verification reports — **10 reports generated** in `reports/`
   - Test suite: 138 pass, 0 skip, 0 fail (all judge reliability tests run successfully by Ismail)
-  - **Note:** All individual components are validated. **End-to-end integration with Rihab's retrieve() and Soufiane's FSM has not yet been executed** — the full RAG → FSM → Numeric Checker V2 pipeline remains to be run.
+  - **Note:** All individual components are validated. **End-to-end integration (RAG → FSM → Numeric Checker V2) executed end-to-end in a single pipeline run via `eval/run_end_to_end.py` on all 39 DEV rows (Ismail, 2026-12-25): 30/39 Strict correct (76.92%).**
 
 ## Build Order
 
@@ -522,13 +521,14 @@ stretch goal only.
    Baseline V2 22/39 strict; Adversarial RAG V2 (real retrieval) 29/39
    strict; adversarial oracle configs Single 34/39, Revise 30/39,
    Judge 36/39 (context confound documented above).
-4. Core orchestration (FSM, prompts, citation gate, agent wrappers) built on `agents/debate-loop` — **COMPLETE**: debate FSM (`round` stays `1` on `R1_CONSENSUS`, `2` on `R2` completion), citation gate (min `>= 2` char cited text + PDF hyphenated line-break normalization), escaped braces in `prompts/prosecutor.md`, `validate_with_retry(..., get_raw=...)` retry hook + graceful JSON fallback across all 3 agents, `build_initial_state()` helper, `row_id` string coercion in `fsm/aggregate.py`, cumulative `judge_tokens`. Tests: `test_gate.py` 15/15, `test_graph_topology.py` 16/16, `test_parsing.py` 15/15, `test_judge_reliability.py` **5 scenarios on `dev` rows (all pass, run by Ismail)**. **Total suite: 138 collected, 138 pass, 0 skip, 0 fail.** RAG integration complete on `agents/debate-loop` (`retrieve()` wired to `generator_node`, `retrieval_excluded` short-circuit added). **"Ready to merge into main" means individual components are implemented and individually tested; the full end-to-end system (RAG → FSM → Numeric Checker V2) has not been validated end-to-end in a single pipeline run** — the components' outputs have been evaluated separately (baseline with real retrieval; adversarial with oracle context). The 21-row `test` split remains untouched until then.
+4. Core orchestration (FSM, prompts, citation gate, agent wrappers) built on `agents/debate-loop` — **COMPLETE**: debate FSM (`round` stays `1` on `R1_CONSENSUS`, `2` on `R2` completion), citation gate (min `>= 2` char cited text + PDF hyphenated line-break normalization), escaped braces in `prompts/prosecutor.md`, `validate_with_retry(..., get_raw=...)` retry hook + graceful JSON fallback across all 3 agents, `build_initial_state()` helper, `row_id` string coercion in `fsm/aggregate.py`, cumulative `judge_tokens`. Tests: `test_gate.py` 15/15, `test_graph_topology.py` 16/16, `test_parsing.py` 15/15, `test_judge_reliability.py` **5 scenarios on `dev` rows (all pass, run by Ismail)**. **Total suite: 138 collected, 138 pass, 0 skip, 0 fail.** RAG integration complete on `agents/debate-loop` (`retrieve()` wired to `generator_node`, `retrieval_excluded` short-circuit added). **"Ready to merge into main" — the full end-to-end system (RAG → FSM → Numeric Checker V2) has been validated end-to-end in a single pipeline run via `eval/run_end_to_end.py` on all 39 DEV rows (Ismail, 2026-12-25): 30/39 Strict correct (76.92%).** The 21-row `test` split remains untouched until then.
 5. Run the full dev benchmark with real retrieval (baseline and debate)
    using the official checker — per-configuration COMPLETE on the 39 dev
    rows (Baseline V2 22/39 strict; Adversarial RAG V2 29/39 strict;
-   Wilson CIs computed). NOT yet executed end-to-end in a single pipeline
-   run (RAG → FSM → Numeric Checker V2 remains unvalidated in one run;
-   requires Ollama models + a Groq API key).
+   Wilson CIs computed). **Executed end-to-end in a single pipeline run via
+   `eval/run_end_to_end.py` on all 39 DEV rows (Ismail, 2026-12-25):
+   Adversarial RAG V2 30/39 Strict correct (76.92%).** Requires Ollama
+   models + a Groq API key.
 6. Perform the final test evaluation on the 21-row test split exactly
    once, after all design decisions and tuning are frozen. — PENDING
    (test split untouched: 0 TEST IDs in any result file).

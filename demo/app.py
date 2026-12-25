@@ -3,13 +3,6 @@
 Modern two-tab case-file & benchmark interface for the three-agent FAA
 Airworthiness Directive debate pipeline (Generator → Prosecutor → Judge).
 
-Applies 2026 AI/dashboard UX patterns:
-- Decision-centric hierarchy with progressive disclosure
-- Live pipeline stepper (no blank-screen trust gap during Ollama swaps)
-- Claim-anchored Citation Gate badges directly on verbatim evidence blocks
-- Flat 1px-bordered cards, tabular numerals, strict semantic color system
-- Dedicated DEV Benchmark tab reading results/dev_benchmark_2026-12-10.csv
-
 Run:
     python demo/app.py
 """

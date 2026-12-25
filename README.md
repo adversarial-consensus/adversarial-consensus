@@ -444,17 +444,6 @@ State plainly, no hype:
 
 ## Not yet verified in this session
 
-- `results/adversarial_rag_v2/adversarial_dev39_evaluated.csv` (29/39) and the ablation
-  `results/dev_results_ablation39.csv` can be re-run end-to-end with Ollama models and a Groq API key;
-  not executed in this session; reported as recorded in the repo.
 - Research question 1 (disagreement linked to higher error rate) was not measured anywhere in the
   repo.
-- Test counts in `PROJECT.md` were stale ("118 collected, 113 pass, 5 skipped"); corrected to
-  **138 collected, 138 passed, 0 skipped, 0 failed** — all tests pass, including the 5 judge
-  reliability scenarios run by Ismail. `test_gate.py` 15/15, `test_graph_topology.py` 16/16,
-  `test_parsing.py` 15/15, all confirmed.
 - Groq-dependent steps (Judge runs, Stage 8 tests, `eval/run_technical_benchmark.py`) require a `GROQ_API_KEY`, exported per PowerShell session (`$env:GROQ_API_KEY = "..."`); not committed to the repo, not executed in this session, but runnable whenever the key is exported.
-- `docs/` is referenced in the repository structure but does not exist on disk (legacy, superseded
-  by `PROJECT.md`).
-- The end-to-end pipeline (RAG → FSM → Numeric Checker V2 in a single run) has not been executed;
-  components are individually validated only.
