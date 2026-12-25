@@ -107,7 +107,7 @@ Last updated: 2026-12-25 (documentation: README.md rewritten — full problem st
 -   Live dev benchmark results (n=39, all rows, real retrieval, run on Ismail's machine):
     -   judge_failed=0, retrieval_excluded=0;
     -   matches_generator_rate=0.667, matches_prosecutor_claim_rate=0.615, generator_citation_verified_rate=0.513;
-    -   matches_generator_rate and matches_prosecutor_claim_rate are agreement rates between pipeline components, NOT accuracy against Ground_Truth_Answer — that comparison still requires Salma's checker, not yet built.
+    -   matches_generator_rate and matches_prosecutor_claim_rate are agreement rates between pipeline components, NOT accuracy against Ground_Truth_Answer — accuracy vs Ground_Truth_Answer uses Salma's checker (`eval/numeric_checker_v2.py`, 69 tests), applied in the end-to-end run (30/39 Strict, 76.92%).
 -   `retrieval_quality_flag` breakdown across the 39 rows: excerpt_verbatim=14, answer_value_present=15, no_signal=10 — exact match to the earlier static `verify_retrieval.py` harness, confirming retrieval behavior is stable between the standalone harness and live FSM invocation.
 -   Critical finding from targeted citation check on 4 no_signal rows (22, 29, 68, 77): generator_citation_verified=True held on all 4 despite wrong or incomplete final answers on 3 of them. Citation verification confirms the Generator didn't fabricate a quote; it says nothing about whether the quote was the right one to answer the question. Three distinct causes found:
     -   (a) retrieval surfaced a real but irrelevant passage (rows 22, 77);
