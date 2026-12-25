@@ -41,21 +41,7 @@ def run_judge(
     citation_verified: bool,
     prior_round_summary: str | None = None,
 ) -> tuple[JudgeOutput, bool, float, int]:
-    """Run the Judge agent.
-
-    Args:
-        question: The question being debated.
-        context: Retrieved context (will be truncated to MAX_CONTEXT_CHARS).
-        generator_out: GeneratorOutput from the Generator step.
-        prosecutor_out: Verified ProsecutorOutput from the Prosecutor step.
-        citation_verified: Boolean from fsm.gate indicating if Prosecutor's citation was verified.
-        prior_round_summary: Optional compressed summary of prior debate round.
-
-    Returns:
-        Tuple of (JudgeOutput, judge_failed, elapsed_seconds, total_tokens).
-        - judge_failed: True if Judge API failed or JSON was unparseable after retries.
-        - total_tokens: Total tokens used (0 if judge_failed).
-    """
+    """Run the Judge agent."""
     # Hard-limit context to MAX_CONTEXT_CHARS, snapping to boundary
     truncated_context = truncate_context(context, MAX_CONTEXT_CHARS)
 

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pandas as pd
 
-# Ajouter la racine du projet au chemin Python
+# Add the project root to the Python path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
@@ -22,7 +22,7 @@ OUTPUT = ROOT / "results" / "baseline_single_pass_dev39.csv"
 
 
 def build_context(passages):
-    """Construire le contexte à partir des passages récupérés."""
+    """Build context from retrieved passages."""
     parts = []
 
     for i, passage in enumerate(passages, start=1):
@@ -39,7 +39,7 @@ def run_baseline(limit=None, output_path=OUTPUT):
     print("BASELINE SINGLE-PASS RAG - MISTRAL 7B")
     print("=" * 60)
 
-    # Charger uniquement les questions DEV
+    # Load DEV questions only
     df = pd.read_excel(DATASET, sheet_name="Questions")
     dev_df = df[df["Split"].astype(str).str.lower() == "dev"].copy()
 

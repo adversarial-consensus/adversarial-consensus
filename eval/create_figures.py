@@ -1,7 +1,7 @@
-"""eval/create_figures.py — Génération des graphiques pour le rapport final.
+"""eval/create_figures.py — Figure generation for the final report.
 
-Crée des graphiques professionnels depuis les CSV de résultats.
-Sauvegarde dans reports/figures/
+Creates professional charts from results CSV files.
+Saves to reports/figures/
 """
 import sys
 from pathlib import Path
@@ -19,7 +19,7 @@ if str(ROOT) not in sys.path:
 FIG_DIR = ROOT / "reports" / "figures"
 FIG_DIR.mkdir(parents=True, exist_ok=True)
 
-# Style professionnel
+# Professional style
 plt.style.use('seaborn-v0_8-whitegrid')
 COLORS = {
     'Baseline V1': '#e74c3c',
@@ -30,12 +30,12 @@ COLORS = {
 }
 CATEGORY_ORDER = ['Unit_Confusion', 'Multi_Model', 'Supersession', 'GLOBAL']
 
-# Baseline V1 (grader historique V1) : 19/39 global, par catégorie 6/13, 3/9, 10/17.
-# Source : run V1 historique (results/baseline_integration/baseline_dev39_evaluated.csv,
-# non versionné) ; valeurs documentées dans reports/final_evaluation_report.md §5.1
-# et reports/baseline_error_analysis.md (archivé). Aucun CSV V1 n'étant présent dans
-# le dépôt, ces valeurs restent des constantes documentées — toutes les autres
-# valeurs des figures sont lues depuis les CSV de résultats.
+# Baseline V1 (historical V1 grader): 19/39 global, per category 6/13, 3/9, 10/17.
+# Source: historical V1 run (results/baseline_integration/baseline_dev39_evaluated.csv,
+# not versioned); values documented in reports/final_evaluation_report.md section 5.1
+# and reports/baseline_error_analysis.md (archived). No V1 CSV present in the
+# repository, so these values remain documented constants — all other figure
+# values are read from the results CSV files.
 BASELINE_V1_CORRECT = 19
 BASELINE_V1_TOTAL = 39
 BASELINE_V1_BY_CATEGORY = {
@@ -46,11 +46,11 @@ BASELINE_V1_BY_CATEGORY = {
 
 
 def _read_csv(path: Path):
-    """Lit un CSV s'il existe, sinon None.
+    """Read a CSV if it exists, else None.
 
-    Évite le crash en checkout propre : certains CSV de résultats
+    Avoid crash on clean checkout: some results CSVs
     (technical_benchmark/*, baseline_integration_v2/*, statistical_tests/*)
-    ne sont ni versionnés ni allowlistés dans .gitignore.
+    are neither versioned nor allowlisted in .gitignore.
     """
     if not path.exists():
         return None
@@ -58,29 +58,29 @@ def _read_csv(path: Path):
 
 
 def load_data():
-    """Charge toutes les données nécessaires.
+    """Load all required data.
 
-    Chaque lecture est gardée : un CSV absent renvoie None plutôt que de
-    faire planter le script. Les figures utilisent alors des valeurs
-    documentées en dur (voir constantes et fallbacks dans chaque figure).
+    Each read is kept: a missing CSV returns None instead of crashing
+    the script. Figures then use hardcoded documented values (see constants
+    and fallbacks in each figure).
     """
-    # Accuracy comparison (non versionné — absent en checkout propre)
+    # Accuracy comparison (not versioned — absent on clean checkout)
     acc_path = ROOT / "results" / "technical_benchmark" / "baseline_vs_adversarial_accuracy_comparison.csv"
     acc_df = _read_csv(acc_path)
 
-    # Adversarial metrics (versionné)
+    # Adversarial metrics (versioned)
     adv_metrics_path = ROOT / "results" / "adversarial_numeric_v2" / "adversarial_dev39_metrics.csv"
     adv_metrics = _read_csv(adv_metrics_path)
 
-    # Baseline metrics (non versionné — absent en checkout propre)
+    # Baseline metrics (not versioned — absent on clean checkout)
     base_metrics_path = ROOT / "results" / "baseline_integration_v2" / "baseline_dev39_metrics_v2.csv"
     base_metrics = _read_csv(base_metrics_path)
 
-    # McNemar results (non versionné — absent en checkout propre)
+    # McNemar results (not versioned — absent on clean checkout)
     mcnemar_path = ROOT / "results" / "statistical_tests" / "mcnemar_results.csv"
     mcnemar = _read_csv(mcnemar_path)
 
-    # Détail par question (timings par row) — non versionné
+    # Per-question detail (per-row timings) — not versioned
     baseline_eval_path = ROOT / "results" / "baseline_integration_v2" / "baseline_dev39_evaluated_v2.csv"
     baseline_eval = _read_csv(baseline_eval_path)
 
@@ -88,7 +88,7 @@ def load_data():
 
 
 def wilson_interval(successes: int, total: int, z: float = 1.96):
-    """Intervalle de Wilson pour affichage."""
+    """Wilson interval for display."""
     if total == 0:
         return 0, 0
     p = successes / total
@@ -100,11 +100,11 @@ def wilson_interval(successes: int, total: int, z: float = 1.96):
 
 
 def fig1_global_accuracy(acc_df, adv_metrics, base_metrics):
-    """Figure 1: Accuracy globale des 5 configurations avec intervalles de Wilson."""
+    """Figure 1: Global accuracy of the 5 configurations with Wilson intervals."""
     fig, ax = plt.subplots(figsize=(10, 6))
 
-    # Valeurs lues depuis results/technical_benchmark/baseline_vs_adversarial_accuracy_comparison.csv
-    # (non versionné : absent en checkout propre → valeurs documentées en dur)
+    # Values read from results/technical_benchmark/baseline_vs_adversarial_accuracy_comparison.csv
+    # (not versioned: absent on clean checkout → documented hardcoded values)
     total = 39
     if acc_df is not None:
         global_row = acc_df[acc_df['Group'] == 'GLOBAL'].iloc[0]
@@ -165,7 +165,7 @@ def fig1_global_accuracy(acc_df, adv_metrics, base_metrics):
 
 
 def fig2_accuracy_by_category(adv_metrics, base_metrics):
-    """Figure 2: Accuracy par catégorie pour chaque configuration."""
+    """Figure 2: Accuracy per category for each configuration."""
     fig, axes = plt.subplots(2, 2, figsize=(14, 10))
     axes = axes.flatten()
 
@@ -175,8 +175,8 @@ def fig2_accuracy_by_category(adv_metrics, base_metrics):
     for idx, cat in enumerate(categories):
         ax = axes[idx]
 
-        # Baseline V2 — lus depuis baseline_dev39_metrics_v2.csv (non versionné) ;
-        # valeurs documentées en dur si absent (checkout propre).
+        # Baseline V2 — read from baseline_dev39_metrics_v2.csv (not versioned);
+        # documented hardcoded values if absent (clean checkout).
         base_values = {
             'Unit_Confusion': (7, 13),
             'Multi_Model': (3, 9),
@@ -238,15 +238,15 @@ def fig2_accuracy_by_category(adv_metrics, base_metrics):
 
 
 def fig3_baseline_v1_vs_v2(base_metrics):
-    """Figure 3: Évolution Baseline V1 → V2."""
+    """Figure 3: Baseline V1 → V2 evolution."""
     fig, axes = plt.subplots(1, 2, figsize=(12, 5))
 
     # Gauche: Globale
     ax = axes[0]
 
-    # Valeurs lues depuis baseline_dev39_metrics_v2.csv (V2) ;
-    # V1 : constantes documentées (aucun CSV V1 versionné — voir en-tête du module).
-    # (non versionné : absent en checkout propre → valeurs documentées en dur)
+    # Values read from baseline_dev39_metrics_v2.csv (V2);
+    # V1: documented constants (no versioned V1 CSV — see module header).
+    # (not versioned: absent on clean checkout → documented hardcoded values)
     total = 39
     if base_metrics is not None:
         global_row = base_metrics[base_metrics['Group'] == 'GLOBAL'].iloc[0]
@@ -337,7 +337,7 @@ def fig3_baseline_v1_vs_v2(base_metrics):
 
 
 def fig4_confidence_intervals(acc_df):
-    """Figure 4: Intervalles de confiance détaillés."""
+    """Figure 4: Detailed confidence intervals."""
     fig, ax = plt.subplots(figsize=(10, 6))
 
     # Préparer les données
@@ -347,8 +347,8 @@ def fig4_confidence_intervals(acc_df):
     y_pos = np.arange(len(configs))
 
     for i, config in enumerate(configs):
-        # Wilson 95% lues depuis baseline_vs_adversarial_accuracy_comparison.csv
-        # (non versionné : absent en checkout propre → valeurs documentées en dur)
+        # Wilson 95% read from baseline_vs_adversarial_accuracy_comparison.csv
+        # (not versioned: absent on clean checkout → documented hardcoded values)
         ci_values = {
             'Baseline V2': (0.5641, 0.4098, 0.7070),
             'Adversarial Single': (0.8718, 0.7329, 0.9440),
@@ -401,7 +401,7 @@ def fig4_confidence_intervals(acc_df):
 
 
 def fig5_mcnemar_results(mcnemar_df):
-    """Figure 5: Résultats du test de McNemar (autant de camemberts que de comparaisons)."""
+    """Figure 5: McNemar test results (as many pie charts as comparisons)."""
     if mcnemar_df is None:
         return
 
@@ -449,12 +449,12 @@ def fig5_mcnemar_results(mcnemar_df):
 
 
 def fig6_timing_breakdown():
-    """Figure 6: Décomposition des temps (Baseline V2 mesurée, valeurs documentées)."""
+    """Figure 6: Timing breakdown (Baseline V2 measured, documented values)."""
     fig, axes = plt.subplots(1, 2, figsize=(12, 5))
 
-    # Gauche: Temps moyens par composant — valeurs documentées
-    # (baseline_dev39_evaluated_v2.csv / baseline_dev39_metrics_v2.csv non versionnés
-    # : absents en checkout propre, les écarts-types et médianes ne peuvent être calculés à la volée).
+    # Left: Average times per component — documented values
+    # (baseline_dev39_evaluated_v2.csv / baseline_dev39_metrics_v2.csv not versioned:
+    # absent on clean checkout, standard deviations and medians cannot be computed on the fly).
     ax = axes[0]
     components = ['Retrieval\nRAG', 'Génération\nLLM', 'Total']
     means = [0.226, 1.423, 1.651]
@@ -478,7 +478,7 @@ def fig6_timing_breakdown():
     ax.spines['top'].set_visible(False)
     ax.spines['right'].set_visible(False)
 
-    # Droite: Temps par catégorie — valeurs documentées
+    # Right: Time per category — documented values
     ax = axes[1]
     cats = ['Unit_Confusion\n(n=13)', 'Multi_Model\n(n=9)', 'Supersession\n(n=17)']
     retrieval = [0.378, 0.137, 0.157]

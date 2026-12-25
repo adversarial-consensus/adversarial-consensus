@@ -1,9 +1,9 @@
-"""eval/evaluate_real_retrieval.py — Évaluation reproductible du benchmark Real Retrieval.
+"""eval/evaluate_real_retrieval.py — Reproducible Real Retrieval benchmark evaluation.
 
-Utilise le Numeric Checker V2 (eval/numeric_checker_v2.py) pour évaluer les 39 réponses
-du benchmark FSM Real Retrieval (results/dev_benchmark_2026-12-10.csv) contre le Gold Standard DEV.
+Uses Numeric Checker V2 (eval/numeric_checker_v2.py) to evaluate the 39 answers of the FSM
+Real Retrieval benchmark (results/dev_benchmark_2026-12-10.csv) against the Gold Standard DEV.
 
-Ne modifie aucun fichier existant. Génère un nouveau fichier de résultats.
+Does not modify existing files. Generates a new results file.
 """
 
 import json
@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pandas as pd
 
-# Ajouter la racine du projet au chemin Python
+# Add project root to Python path
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
@@ -20,9 +20,7 @@ if str(ROOT) not in sys.path:
 from eval.numeric_checker_v2 import evaluate_answer
 
 
-# --------------------------------------------------
-# 1. CONFIGURATION
-# --------------------------------------------------
+# Configuration
 
 BENCHMARK_CSV = ROOT / "results" / "dev_benchmark_2026-12-10.csv"
 GOLD_STANDARD_XLSX = ROOT / "Gold_Standard_Test_Set_FINAL_v5.6.xlsx"
@@ -35,7 +33,7 @@ OUTPUT_CSV = OUTPUT_DIR / "adversarial_dev39_evaluated_REPRODUCED.csv"
 # --------------------------------------------------
 
 def normalize_id(value) -> str:
-    """Normalise les IDs pour comparer benchmark et Gold Standard."""
+    """Normalize IDs to compare benchmark with Gold Standard."""
     if pd.isna(value):
         return ""
     text = str(value).strip()
@@ -45,19 +43,17 @@ def normalize_id(value) -> str:
 
 
 def safe_text(value) -> str:
-    """Convertit une cellule en texte sans produire 'nan'."""
+    """Convert a cell to text without producing 'nan'."""
     if pd.isna(value):
         return ""
     return str(value).strip()
 
 
 def to_bool(value, default: bool = False) -> bool:
-    """Convertit une valeur de flag en booléen fiable.
+    """Convert a flag value to a reliable bool.
 
-    Les CSV stockent les booléens sous forme de chaînes ('True'/'False') :
-    un simple bool(value) traiterait la chaîne 'False' comme True — d'où
-    cette normalisation explicite. Les valeurs manquantes (NaN/None/'')
-    reviennent au défaut (non exclu).
+    CSV stores booleans as strings ('True'/'False'); plain bool('False') would be True, so this
+    normalizes explicitly. Missing values (NaN/None/'') fall back to the default (not excluded).
     """
     if value is None:
         return default
@@ -79,7 +75,7 @@ def to_bool(value, default: bool = False) -> bool:
 
 
 def load_benchmark() -> pd.DataFrame:
-    """Charge le benchmark Real Retrieval (39 lignes)."""
+    """Load the Real Retrieval benchmark (39 rows)."""
     if not BENCHMARK_CSV.exists():
         raise FileNotFoundError(f"Benchmark introuvable : {BENCHMARK_CSV}")
 
@@ -108,15 +104,15 @@ def load_benchmark() -> pd.DataFrame:
 
 
 def load_gold_standard_dev() -> pd.DataFrame:
-    """Charge le Gold Standard DEV (39 lignes)."""
+    """Load the Gold Standard DEV (39 rows)."""
     if not GOLD_STANDARD_XLSX.exists():
         raise FileNotFoundError(f"Gold Standard introuvable : {GOLD_STANDARD_XLSX}")
 
-    # Lire l'Excel
+    # Read the Excel file
     import openpyxl
     wb = openpyxl.load_workbook(GOLD_STANDARD_XLSX, read_only=True, data_only=True)
 
-    # Trouver la bonne feuille
+    # Find the right sheet
     sheet_name = None
     for name in ("Questions", "Gold_Standard_Test_Set"):
         if name in wb.sheetnames:
@@ -139,14 +135,14 @@ def load_gold_standard_dev() -> pd.DataFrame:
     if "Split" not in df.columns:
         raise ValueError("La colonne 'Split' est absente du Gold Standard.")
 
-    # Filtrer DEV
+    # Filter DEV
     df["Split_norm"] = df["Split"].astype(str).str.strip().str.lower()
     gold_dev = df[df["Split_norm"] == "dev"].copy()
 
     if gold_dev.empty:
         raise ValueError("Aucune question DEV trouvée dans le Gold Standard.")
 
-    # Normaliser ID
+    # Normalize ID
     gold_dev["ID"] = gold_dev["ID"].apply(normalize_id)
 
     if (gold_dev["ID"] == "").any():
@@ -156,7 +152,7 @@ def load_gold_standard_dev() -> pd.DataFrame:
         dup = gold_dev.loc[gold_dev["ID"].duplicated(keep=False), "ID"].tolist()
         raise ValueError(f"IDs en double dans Gold Standard DEV : {dup}")
 
-    # Colonnes requises
+    # Required columns
     required = ["ID", "AD_Number", "Trap_Category", "Question", "Ground_Truth_Answer", "Distractor"]
     missing = [c for c in required if c not in gold_dev.columns]
     if missing:
@@ -170,7 +166,7 @@ def load_gold_standard_dev() -> pd.DataFrame:
 
 
 def verify_alignment(benchmark: pd.DataFrame, gold_dev: pd.DataFrame) -> pd.DataFrame:
-    """Vérifie et fusionne benchmark + Gold Standard sur ID."""
+    """Verify and merge benchmark with Gold Standard on ID."""
     bench_ids = set(benchmark["row_id"])
     gold_ids = set(gold_dev["ID"])
 
@@ -184,10 +180,10 @@ def verify_alignment(benchmark: pd.DataFrame, gold_dev: pd.DataFrame) -> pd.Data
             f"Attendu exactement 39 IDs DEV communs."
         )
 
-    # Fusion
+    # Merge
     merged = benchmark.merge(gold_dev, left_on="row_id", right_on="ID", how="inner", validate="one_to_one")
 
-    # Vérifier ground_truth_answer vs Ground_Truth_Answer
+    # Check ground_truth_answer vs Ground_Truth_Answer
     gt_bench = merged["ground_truth_answer"].astype(str).str.strip()
     gt_gold = merged["Ground_Truth_Answer"].astype(str).str.strip()
     mismatches = merged[gt_bench != gt_gold]
@@ -204,13 +200,11 @@ def verify_alignment(benchmark: pd.DataFrame, gold_dev: pd.DataFrame) -> pd.Data
 
 
 def evaluate_merged(merged: pd.DataFrame) -> pd.DataFrame:
-    """Évalue chaque ligne avec le Numeric Checker V2.
+    """Evaluate each row with Numeric Checker V2.
 
-    Conserve les flags d'exclusion du benchmark (retrieval_excluded, judge_failed)
-    dans le DataFrame de résultats, normalisés en booléens fiables (cf. to_bool).
-    Ces flags alimentent l'exclusion du dénominateur dans print_summary, selon la
-    même logique que fsm/aggregate.py : une ligne est évaluable uniquement si
-    retrieval_excluded == False ET judge_failed == False.
+    Keep the benchmark exclusion flags (retrieval_excluded, judge_failed) as reliable booleans
+    (cf. to_bool). They feed the denominator exclusion in print_summary, same logic as
+    fsm/aggregate.py: a row is evaluable only if retrieval_excluded == False and judge_failed == False.
     """
     results = []
 
@@ -265,12 +259,12 @@ def evaluate_merged(merged: pd.DataFrame) -> pd.DataFrame:
 
 
 def summarize_results(df: pd.DataFrame) -> dict:
-    """Calcule les statistiques sur les lignes évaluables uniquement.
+    """Compute stats on evaluable rows only.
 
-    Une ligne est évaluable si retrieval_excluded == False ET judge_failed == False
-    (même logique que fsm/aggregate.py). Les lignes exclues sortent du dénominateur ;
-    les exclusions sont comptées séparément pour chaque motif (une ligne avec les
-    deux flags True n'est exclue qu'une seule fois du dénominateur).
+    A row is evaluable if retrieval_excluded == False and judge_failed == False
+    (same logic as fsm/aggregate.py). Excluded rows leave the denominator; exclusions are
+    counted separately per reason (a row with both flags True is excluded from the
+    denominator only once).
     """
     total = len(df)
 
@@ -315,7 +309,7 @@ def summarize_results(df: pd.DataFrame) -> dict:
 
 
 def print_summary(df: pd.DataFrame):
-    """Affiche le résumé des résultats (lignes évaluables uniquement)."""
+    """Display the results summary (evaluable rows only)."""
     s = summarize_results(df)
 
     print("\n" + "=" * 60)
@@ -336,7 +330,7 @@ def print_summary(df: pd.DataFrame):
 
 
 def compare_with_existing(new_df: pd.DataFrame, existing_path: Path):
-    """Compare le nouveau résultat avec l'ancien fichier."""
+    """Compare the new result with the previous file."""
     if not existing_path.exists():
         print(f"\nAncien fichier introuvable : {existing_path}")
         return
@@ -387,37 +381,35 @@ def compare_with_existing(new_df: pd.DataFrame, existing_path: Path):
                     print(f"  OK: {col}: identiques")
 
 
-# --------------------------------------------------
-# 3. PIPELINE PRINCIPAL
-# --------------------------------------------------
+# Main pipeline
 
 def main():
     print("=" * 60)
     print("ÉVALUATION REPRODUCTIBLE REAL RETRIEVAL — ADVERSARIAL RAG V2")
     print("=" * 60)
 
-    # 1. Charger benchmark
+    # 1. Load benchmark
     benchmark = load_benchmark()
 
-    # 2. Charger Gold Standard DEV
+    # 2. Load Gold Standard DEV
     gold_dev = load_gold_standard_dev()
 
-    # 3. Vérifier alignement et fusionner
+    # 3. Verify alignment and merge
     merged = verify_alignment(benchmark, gold_dev)
 
-    # 4. Évaluer avec Numeric Checker V2
+    # 4. Evaluate with Numeric Checker V2
     print("\nÉvaluation des 39 réponses avec Numeric Checker V2...")
     evaluated = evaluate_merged(merged)
 
-    # 5. Afficher résumé
+    # 5. Display summary
     print_summary(evaluated)
 
-    # 6. Sauvegarder nouveau fichier (NE PAS ÉCRASER l'existant)
+    # 6. Save new file (do not overwrite existing)
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     evaluated.to_csv(OUTPUT_CSV, index=False, encoding="utf-8-sig")
     print(f"\nOK: Nouveau fichier généré : {OUTPUT_CSV}")
 
-    # 7. Comparer avec l'existant
+    # 7. Compare with existing
     existing_file = ROOT / "results" / "adversarial_rag_v2" / "adversarial_dev39_evaluated.csv"
     compare_with_existing(evaluated, existing_file)
 

@@ -1,10 +1,4 @@
-"""groq_test.py - check that the Judge model works on YOUR Groq account.
-
-Setup (PowerShell, key is never written in a file or committed):
-    pip install groq
-    $env:GROQ_API_KEY = "gsk_..."
-    python models/groq_test.py
-"""
+"""Check that the Judge model works on your Groq account."""
 import os
 import time
 
@@ -13,12 +7,12 @@ from groq import Groq
 MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 client = Groq(api_key=os.environ["GROQ_API_KEY"])
 
-# 1. Which models does this account really see?
+# Which models does this account really see?
 ids = sorted(m.id for m in client.models.list().data)
 print("Models available:", ids)
 print(f"{MODEL} available: {MODEL in ids}\n")
 
-# 2. One real call, same style as the Judge
+# One real call, same style as the Judge
 t0 = time.time()
 r = client.chat.completions.create(
     model=MODEL,

@@ -79,16 +79,7 @@ def generator_node(
     *,
     generator_fn: GeneratorFn = None,
 ) -> DebateState:
-    """Run Generator (Round 1 only).
-
-    Wires the Generator to real retrieval when the state carries an ``ad_number``:
-    calls ``retrieval.retrieve.retrieve(question, ad_number, k=10, max_chars=6000)``,
-    keeps the raw retrieved context and its truncated (model-input) form as
-    separate state fields, and records retrieval failure / quality-flag
-    diagnostics.  When no ``ad_number`` is present (e.g. pure-FSM topology tests
-    that inject context directly), the manually supplied ``context`` is passed
-    through unchanged.
-    """
+    """Run Generator (Round 1 only), wiring real retrieval when ad_number is present."""
     if generator_fn is None:
         from agents.generator import run_generator as generator_fn
 
@@ -337,15 +328,7 @@ def build_initial_state(
     ground_truth_answer: Optional[str] = None,
     retrieval_excluded: bool = False,
 ) -> DebateState:
-    """Build a complete, defaults-filled ``DebateState`` for :func:`graph.invoke`.
-
-    Centralizes the required-field defaults (``round=1``, ``total_elapsed_s=0.0``,
-    ``judge_tokens=0``) so callers of :func:`build_debate_graph` do not have to
-    construct a full state dict by hand and risk ``KeyError`` from the nodes'
-    direct ``state[...]`` indexing.
-
-    All ``DebateState`` fields are optional here; omitted ones take safe defaults.
-    """
+    """Build a complete, defaults-filled DebateState for graph.invoke."""
     return {
         "row_id": row_id,
         "question": question,
@@ -379,16 +362,7 @@ def build_debate_graph(
     prosecutor_fn: ProsecutorFn = None,
     judge_fn: JudgeFn = None,
 ) -> StateGraph:
-    """Build and compile the debate StateGraph.
-
-    Args:
-        generator_fn: Optional injected callable for testing (defaults to agents.generator.run_generator)
-        prosecutor_fn: Optional injected callable for testing (defaults to agents.prosecutor.run_prosecutor)
-        judge_fn: Optional injected callable for testing (defaults to agents.judge.run_judge)
-
-    Returns:
-        Compiled LangGraph StateGraph ready for .invoke()
-    """
+    """Build and compile the debate StateGraph."""
     graph = StateGraph(DebateState)
 
     # Nodes with injected callables captured via closure

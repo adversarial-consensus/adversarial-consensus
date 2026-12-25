@@ -25,22 +25,7 @@ def run_prosecutor(
     target_answer: str,
     target_cited_text: str | None = None,
 ) -> tuple[ProsecutorOutput, bool, float]:
-    """Run the Prosecutor agent with citation verification gate.
-
-    Args:
-        question: The question being debated.
-        context: Retrieved context (will be truncated to MAX_CONTEXT_CHARS).
-        target_answer: The candidate answer under audit (Generator's answer in Round 1,
-            Judge's final_answer in Round 2).
-        target_cited_text: The citation supporting the candidate answer (Generator's
-            cited_text in Round 1; "N/A (auditing Judge R1 answer)" or None in Round 2).
-
-    Returns:
-        Tuple of (verified_ProsecutorOutput, citation_verified_flag, elapsed_seconds).
-        - verified_ProsecutorOutput: ProsecutorOutput after fsm.gate verification.
-        - citation_verified_flag: True if Prosecutor's cited_text was found verbatim in context.
-        - elapsed_seconds: Wall-clock time for the LLM call.
-    """
+    """Run the Prosecutor agent with citation verification gate."""
     # Hard-limit context to MAX_CONTEXT_CHARS, snapping to nearest boundary
     truncated_context = truncate_context(context, MAX_CONTEXT_CHARS)
 

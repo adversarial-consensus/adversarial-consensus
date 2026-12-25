@@ -1,8 +1,4 @@
-#!/usr/bin/env python3
-"""
-eval/extract_technical_metrics.py — Extract and consolidate available technical metrics
-from existing result files. Does NOT re-run any experiments.
-"""
+"""Extract and consolidate available technical metrics from existing result files (no re-runs)."""
 
 import json
 from pathlib import Path
@@ -11,9 +7,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# ----------------------------------------------------------------------
 # File paths
-# ----------------------------------------------------------------------
 BASELINE_V2_DETAIL = ROOT / "results" / "baseline_integration_v2" / "baseline_dev39_evaluated_v2.csv"
 BASELINE_V2_METRICS = ROOT / "results" / "baseline_integration_v2" / "baseline_dev39_metrics_v2.csv"
 BASELINE_V1_METRICS = ROOT / "results" / "baseline_integration" / "baseline_dev39_metrics.csv"

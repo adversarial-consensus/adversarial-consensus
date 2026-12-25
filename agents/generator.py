@@ -24,17 +24,7 @@ def run_generator(
     context: str,
     prior_round_summary: str | None = None,
 ) -> tuple[GeneratorOutput, bool, float]:
-    """Run the Generator agent.
-
-    Args:
-        question: The question to answer.
-        context: Retrieved context (will be truncated to MAX_CONTEXT_CHARS).
-        prior_round_summary: Optional compressed summary of prior debate round.
-
-    Returns:
-        Tuple of (GeneratorOutput, citation_verified_flag, elapsed_seconds).
-        - citation_verified_flag: True if Generator's cited_text was found verbatim in context (log-only diagnostic).
-    """
+    """Run the Generator agent."""
     # Hard-limit context to MAX_CONTEXT_CHARS, snapping to nearest boundary
     truncated_context = truncate_context(context, MAX_CONTEXT_CHARS)
 

@@ -1,11 +1,4 @@
-"""bench.py - VRAM / latency / throughput benchmark for local models (Ollama).
-
-    python models/bench.py single mistral:7b qwen2.5:7b   # each model alone: cold load, tok/s, VRAM, % GPU
-    python models/bench.py pair mistral:7b qwen2.5:7b     # deployment shape: do BOTH stay loaded? cost of swapping
-
-Appends to models/bench_results.csv (next to this file). Close Steam/Brave first and keep the laptop plugged in (High performance).
-Settings match the pipeline: temperature 0, seed 42, num_ctx 4096.
-"""
+"""VRAM / latency / throughput benchmark for local models (Ollama)."""
 import csv
 import os
 import sys

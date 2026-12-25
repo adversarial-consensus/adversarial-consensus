@@ -1,13 +1,4 @@
-"""groq_judge_test.py - realistic Judge call: token usage, latency, JSON validity.
-
-Run AFTER groq_test.py works:
-    $env:GROQ_API_KEY = "gsk_..."
-    python models/groq_judge_test.py
-
-Free plan limit for gpt-oss-120b is 8,000 tokens/minute, 200,000/day, so this
-script prints the real token usage of one Judge call to size the pipeline.
-It makes only 2 calls and waits 30 s between them.
-"""
+"""Realistic Judge call: token usage, latency, JSON validity."""
 import json
 import os
 import time

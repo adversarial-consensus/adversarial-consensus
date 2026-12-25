@@ -43,7 +43,7 @@ from scripts.step4_single_row_demo import (  # noqa: E402
 )
 from fsm.graph import build_debate_graph, build_initial_state  # noqa: E402
 
-# ---- Design System Palette (neutral chrome + strict semantic color) ----
+# Color palette: neutral chrome + strict semantic colors.
 NAVY = "#0f2b46"
 BG = "#f4f6f9"
 SURFACE = "#ffffff"
@@ -71,7 +71,7 @@ BLUE_BD = "#bfdbfe"
 graph = build_debate_graph()
 
 
-# ------------------------------------------------------------------ data ----
+# Data loaders
 def load_dev_rows() -> dict[int, dict]:
     import openpyxl
 
@@ -107,7 +107,7 @@ DEV_ROWS = load_dev_rows()
 BENCH_ROWS = load_benchmark_rows()
 
 
-# ------------------------------------------------------------ pre-flight ----
+# Pre-flight checks
 def preflight() -> list[tuple[str, bool, str]]:
     checks: list[tuple[str, bool, str]] = []
     for name, fn in (
@@ -124,7 +124,7 @@ def preflight() -> list[tuple[str, bool, str]]:
     return checks
 
 
-# ----------------------------------------------------------------- state ----
+# Global state
 class AppState:
     def __init__(self) -> None:
         self.lock = asyncio.Lock()
@@ -146,7 +146,7 @@ STATE = AppState()
 REFS = Refs()
 
 
-# ------------------------------------------------------------- UI helpers ---
+# UI helpers
 def chip(text: str, fg: str, bg: str, bd: str) -> ui.label:
     return ui.label(text).classes("text-[11px] font-semibold px-2.5 py-0.5 rounded-full whitespace-nowrap").style(
         f"color:{fg};background:{bg};border:1px solid {bd};"
@@ -212,7 +212,7 @@ def agent_header(accent: str, code: str, title: str, subtitle: str) -> ui.label:
     return status_chip
 
 
-# ----------------------------------------------------------- agent panels ---
+# Agent panels
 def build_generator_panel() -> None:
     with ui.card().classes("w-full flex-1 min-w-[300px] p-4 gap-3").style(card_style()):
         REFS.gen_status = agent_header(AMBER, "GEN", "Generator", "mistral:7b · Ollama local")
@@ -305,7 +305,7 @@ def build_judge_panel() -> None:
         REFS.jud_meta = ui.label("").classes("text-[11px]").style(f"color:{MUTED};")
 
 
-# --------------------------------------------------------------- controls ---
+# Controls
 def build_controls() -> None:
     with ui.card().classes("w-full p-4 gap-3").style(card_style()):
         with ui.row().classes("w-full items-end gap-3 flex-wrap"):
@@ -373,7 +373,7 @@ def _render_preflight() -> bool:
     return ok_all
 
 
-# ------------------------------------------------------ benchmark tab UI ----
+# Benchmark tab UI
 def build_benchmark_tab() -> None:
     if not BENCH_ROWS:
         with ui.card().classes("w-full p-6 items-center").style(card_style()):
@@ -467,7 +467,7 @@ def build_benchmark_tab() -> None:
         search_inp.bind_value(table, "filter")
 
 
-# --------------------------------------------------------------- updates ----
+# Panel update helpers
 def reset_panels() -> None:
     for box in (REFS.step_gen, REFS.step_gate, REFS.step_pro, REFS.step_jud):
         set_step(box, "idle")
@@ -589,7 +589,7 @@ def _on_row_select(value: str | None) -> None:
     reset_panels()
 
 
-# ------------------------------------------------------------ debate run ----
+# Debate run loop
 async def _run_debate() -> None:
     async with STATE.lock:
         if STATE.running:
@@ -703,7 +703,7 @@ async def _run_debate() -> None:
     show_verdict(merged)
 
 
-# ------------------------------------------------------------------ page ----
+# Page
 @ui.page("/")
 def index() -> None:
     ui.dark_mode(False)

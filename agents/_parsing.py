@@ -16,21 +16,7 @@ logger = logging.getLogger(__name__)
 
 
 def extract_json_object(text: str) -> str:
-    """Extract the outermost valid JSON object from text, stripping markdown fences.
-
-    Scans every top-level brace region and returns the first one that parses as
-    valid JSON. This avoids returning a brace fragment that appears in LLM prose
-    (e.g. ``The answer is {30 days}.\n\n```json\n{...}\n```) or inside a string
-    value, which would otherwise be handed to validation as malformed JSON.
-
-    Args:
-        text: Raw LLM output, possibly containing ```json ... ``` fences.
-
-    Returns:
-        A JSON-string candidate (outermost balanced {...} that parses), or the
-        original text if no braces are found / none parse (validation then fails
-        and retry logic applies).
-    """
+    """Extract the outermost valid JSON object from text, stripping markdown fences."""
     import json
 
     # Strip markdown code fences (```json ... ``` or ``` ... ```)
@@ -73,25 +59,7 @@ def validate_with_retry(
     agent_name: str = "agent",
     get_raw: Optional[Callable[[], str]] = None,
 ) -> T:
-    """Parse and validate JSON with retries on ValidationError/JSONDecodeError.
-
-    Args:
-        schema_cls: Pydantic model class to validate against.
-        raw_text: Raw text from LLM (may contain markdown fences).
-        max_retries: Maximum number of retry attempts (default 2).
-        agent_name: Name of the agent for logging.
-        get_raw: Optional callable that returns fresh LLM output on each retry
-            attempt. When provided, retries re-invoke the LLM to obtain new text;
-            when omitted (default), retries re-parse the same ``raw_text``, so a
-            persistently malformed payload fails identically on every attempt.
-
-    Returns:
-        Validated Pydantic model instance.
-
-    Raises:
-        ValidationError: If validation fails after all retries.
-        JSONDecodeError: If JSON parsing fails after all retries.
-    """
+    """Parse and validate JSON with retries on ValidationError/JSONDecodeError."""
     last_error = None
     current = raw_text
 
@@ -125,16 +93,7 @@ def validate_with_retry(
 
 
 def truncate_context(context: str, max_chars: int) -> str:
-    """Truncate context to max_chars, snapping back to nearest paragraph/whitespace boundary.
-
-    Args:
-        context: The context string to truncate.
-        max_chars: Maximum character limit (e.g., 6000 for Groq free tier).
-
-    Returns:
-        Truncated context string. Never splits mid-word or mid-number if a boundary
-        exists within the last 20% of the limit; otherwise hard-truncates.
-    """
+    """Truncate context to max_chars, snapping back to nearest paragraph/whitespace boundary."""
     if context is None:
         return ""
     if len(context) <= max_chars:

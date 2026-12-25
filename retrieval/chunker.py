@@ -1,11 +1,11 @@
-"""chunker.py : découpe un texte d'AD (Federal Register markdown) en passages."""
+"""chunker.py — Split an AD text (Federal Register markdown) into passages."""
 import hashlib
 import re
 
 DASHES = str.maketrans({"–": "-", "—": "-", "‐": "-", "‑": "-"})
 QUOTES = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"'})
 
-# Lignes parasites répétées à chaque page du Federal Register
+# Repeated noise lines on each Federal Register page
 NOISE_PATTERNS = [
     r"^\s*VerDate .*$",
     r"^\s*Jkt \d+.*$",
@@ -24,10 +24,10 @@ NOISE_PATTERNS = [
 ]
 NOISE_RE = [re.compile(p, re.I) for p in NOISE_PATTERNS]
 
-# FR Doc marker avec tiret unicode ou ascii
+# FR Doc marker with unicode or ascii hyphen
 FR_DOC_END = re.compile(r"\[FR Doc\.?\s*([0-9]{4}[–-][0-9]{4,5})[^\]]*\]", re.I)
 AD_NUM = re.compile(r"\bAD\s+(\d{4}-\d{2}-\d{2})\b|Airworthiness Directive \(AD\)\s+(\d{4}-\d{2}-\d{2})", re.I)
-# Paragraphes (a), (b), (c)... ou (1), (2)... au début de ligne
+# Paragraphs (a), (b), (c)... or (1), (2)... at start of line
 PARA_SPLIT = re.compile(r"\n(?=\([a-z0-9]\)\s)")
 # Section headers: only AD body subsections (### **...**) and lettered paragraphs with titles like "(a) Title"
 # Skip document-level headers (## DEPARTMENT..., ## 14 CFR Part 39, etc.)
@@ -60,7 +60,7 @@ def clean_noise(text: str) -> str:
 
 
 def extract_target_fr_doc(text: str, target_fr_doc: str, extend_to_end: bool = None) -> str:
-    """Extrait uniquement le document cible (de son début à son marqueur [FR Doc. ...]).
+    """Extract only the target document (from its start to its [FR Doc. ...] marker).
 
     If extend_to_end is None (default), uses EXTEND_TO_END set for known FR Docs.
     If extend_to_end=True and target is the last unique FR Doc, extracts to end of file
@@ -70,7 +70,7 @@ def extract_target_fr_doc(text: str, target_fr_doc: str, extend_to_end: bool = N
     if extend_to_end is None:
         extend_to_end = target_fr_doc in EXTEND_TO_END
 
-    # Trouve TOUS les marqueurs FR Doc
+    # Find ALL FR Doc markers
     fr_doc_pattern = re.compile(r"\[FR Doc\.?\s*([0-9]{4}[–-][0-9]{4,5})[^\]]*\]", re.I)
     matches = list(fr_doc_pattern.finditer(text))
 
@@ -122,12 +122,12 @@ def doc_metadata(fr_doc: str, text: str) -> dict:
     t = norm(text)
     # Strip markdown formatting (* and #) before searching for ACTION:
     t_clean = re.sub(r"[\*#]+", "", t)
-    # Détection NPRM vs RULE : regarde la phrase après ACTION: dans les 4000 premiers caractères
+    # Detect NPRM vs RULE: look at the sentence after ACTION: in the first 4000 characters
     action_sentence = ""
     for line in t_clean[:4000].splitlines():
         line_stripped = line.strip()
         if "ACTION:" in line_stripped.upper():
-            # Prend la phrase complète après ACTION:
+            # Take the full sentence after ACTION:
             idx = line_stripped.upper().find("ACTION:")
             action_sentence = line_stripped[idx + len("ACTION:"):].strip()
             break
@@ -138,7 +138,7 @@ def doc_metadata(fr_doc: str, text: str) -> dict:
         doc_type = "RULE"
     ad = None
     if doc_type == "RULE":
-        # En-tête officiel : "Amendment 39-xxxxx; AD 2026-22-03"
+        # Official header: "Amendment 39-xxxxx; AD 2026-22-03"
         m = re.search(r"Amendment\s+39-\d+;\s*AD\s+(\d{4}-\d{2}-\d{2})", t[:3000], re.I)
         if not m:
             m = re.search(r"\bAD\s+(\d{4}-\d{2}-\d{2})\b", t[:3000])
@@ -159,7 +159,7 @@ def doc_metadata(fr_doc: str, text: str) -> dict:
 
 
 def _split_long(par: str):
-    """Découpe un paragraphe trop long par phrases, sans couper en plein milieu d'une liste."""
+    """Split an overly long paragraph by sentences, without cutting mid-list."""
     # Préserve les tableaux markdown (lignes avec |)
     lines = par.split("\n")
     chunks, cur = [], []
@@ -177,7 +177,7 @@ def _split_long(par: str):
 
         if cur_words + words > MAX_WORDS and cur and not in_table:
             chunks.append("\n".join(cur))
-            # Chevauchement d'une phrase/ligne
+            # Overlap one sentence/line
             cur = cur[-1:] if len(cur) > 1 else []
             cur_words = sum(len(l.split()) for l in cur)
         cur.append(line)
