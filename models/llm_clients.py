@@ -1,15 +1,8 @@
-"""models/llm_clients.py - model interface for the debate pipeline (Ollama local + Groq Judge).
-
-Soufiane imports (from the repo root):
-    from models.llm_clients import generate, prosecute, judge, single_pass
-Salma can reuse big_single_pass(question, context): the Judge's big model answering alone
-(the "no debate" baseline). Smoke test:  python -m models.llm_clients
-"""
+"""Model interface for the debate pipeline (Ollama local + Groq Judge)."""
 import json
 import os
 import time
 
-# ---- Config (record this in the README for reproducibility) ----
 GENERATOR_MODEL = os.getenv("GENERATOR_MODEL", "mistral:7b")
 PROSECUTOR_MODEL = os.getenv("PROSECUTOR_MODEL", "qwen2.5:7b")
 OPTIONS = {"temperature": 0, "seed": 42, "num_ctx": 4096}
@@ -77,29 +70,20 @@ def single_pass(question, context):
     return generate(question, context)
 
 
-# ---- Judge (Groq, cloud) ----
+# Judge (Groq, cloud)
 JUDGE_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 JUDGE_EFFORT = os.getenv("GROQ_REASONING_EFFORT", "low")  # low | medium | high
 MAX_CONTEXT_CHARS = 6000   # keeps each Judge call far below the 8K tokens/minute free limit
 JUDGE_TPM_BUDGET = 7000    # pace calls to stay under the 8,000 tokens/minute free limit
 
-# ---- Groq free-tier request-rate pacing ----
-# 30 requests/minute => one request every 2 seconds minimum. 2.5s gap
-# leaves margin for retries and clock drift.
-# Enforced inside _groq_chat so every caller is paced automatically,
-# not just the test loop. Token-based pacing (8,000 TPM) is applied per
-# call after the response, using JUDGE_TPM_BUDGET.
+# Groq free-tier request-rate pacing: 30 req/min => min 2s between calls.
 GROQ_CALL_GAP_S = 2.5
 _groq_last_call = 0.0
 
 
 def _pace_groq_call():
-    """Enforce a minimum gap between Groq API calls (request-rate pacing).
-
-    Called internally by _groq_chat on every invocation so any caller —
-    test or production loop — is automatically paced against the 30 req/min
-    free-tier cap.
-    """
+    """Enforce a minimum gap between Groq API calls so every caller stays
+    under the 30 req/min free-tier cap."""
     global _groq_last_call
     elapsed = time.time() - _groq_last_call
     if elapsed < GROQ_CALL_GAP_S and _groq_last_call != 0.0:
@@ -193,7 +177,7 @@ def big_single_pass(question, context):
 
 
 if __name__ == "__main__":
-    # Smoke test on the two tricky rows (100 and 5-style answers)
+    # Smoke test on two tricky rows (100 and 5-style answers).
     tests = [
         (
             "AD 2025-10-02: the MCAI allows a +10% tolerance to the calendar compliance time. What tolerance does this AD allow?",

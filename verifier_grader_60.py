@@ -5,9 +5,6 @@ import pandas as pd
 from eval.numeric_checker_v2 import evaluate_answer
 
 
-# --------------------------------------------------
-# Configuration
-# --------------------------------------------------
 
 EXCEL_FILE = Path("Gold_Standard_Test_Set_FINAL_v5.6.xlsx")
 SHEET_NAME = "Questions"
@@ -25,20 +22,20 @@ REQUIRED_COLUMNS = [
 
 
 def get_status(result):
-    """Récupère le statut retourné par le Numeric Checker."""
+    """Retrieve the status returned by the Numeric Checker."""
     if isinstance(result, dict):
         return str(result.get("status", "unknown")).lower()
     return "unknown"
 
 
 def main():
-    # Vérifier le fichier Excel
+    # Verify the Excel file
     if not EXCEL_FILE.exists():
         raise FileNotFoundError(
             f"Fichier Excel introuvable : {EXCEL_FILE}"
         )
 
-    # Charger les données
+    # Load the data
     df = pd.read_excel(EXCEL_FILE, sheet_name=SHEET_NAME)
 
     missing = [
@@ -58,7 +55,7 @@ def main():
 
     results = []
 
-    # Tester les 60 questions
+    # Test the 60 questions
     for _, row in df.iterrows():
 
         question_id = row["ID"]
@@ -67,7 +64,7 @@ def main():
 
         truth = str(row["Ground_Truth_Answer"]).strip()
 
-        # Vérification de la réponse correcte
+        # Verify the correct response
         truth_result = evaluate_answer(
             truth,
             truth,
@@ -77,7 +74,7 @@ def main():
 
         truth_status = get_status(truth_result)
 
-        # Vérification du distracteur
+        # Verify the distractor
         raw_distractor = row["Distractor"]
 
         if pd.isna(raw_distractor) or not str(raw_distractor).strip():
@@ -97,8 +94,7 @@ def main():
 
             distractor_status = get_status(distractor_result)
 
-            # Un distracteur est rejeté si son statut
-            # n'est pas "correct".
+            # A distractor is rejected if its status is not "correct".
             distractor_pass = distractor_status != "correct"
 
         results.append({
@@ -113,17 +109,14 @@ def main():
             "Distractor_PASS": distractor_pass,
         })
 
-    # Créer le dossier de résultats
+    # Create the results directory
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
-    # Enregistrer le CSV
+    # Save the CSV
     results_df = pd.DataFrame(results)
     results_df.to_csv(OUTPUT_FILE, index=False, encoding="utf-8-sig")
 
-    # --------------------------------------------------
-    # Rapport global
-    # --------------------------------------------------
-
+            
     total = len(results_df)
 
     truth_pass = int(results_df["Ground_Truth_PASS"].sum())
@@ -143,10 +136,7 @@ def main():
     print(f"Distracteurs rejetés      : {rejected}/{len(available)}")
     print(f"Distracteurs acceptés     : {accepted}/{len(available)}")
 
-    # --------------------------------------------------
-    # Résultats par catégorie
-    # --------------------------------------------------
-
+            
     print("\n========== RESULTATS PAR CATEGORIE ==========")
 
     for category, group in results_df.groupby("Category"):
@@ -168,10 +158,7 @@ def main():
             f"{category_rejected}/{len(category_available)}"
         )
 
-    # --------------------------------------------------
-    # Afficher les distracteurs acceptés
-    # --------------------------------------------------
-
+            
     false_accepts = results_df[
         (results_df["Distractor_Status"] == "correct")
     ]

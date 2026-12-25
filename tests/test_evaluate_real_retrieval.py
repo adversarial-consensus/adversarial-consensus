@@ -1,8 +1,8 @@
-"""Tests ciblés pour l'exclusion retrieval_excluded / judge_failed dans
-eval/evaluate_real_retrieval.py (demande reviewer PR #11).
+"""Targeted tests for retrieval_excluded / judge_failed exclusion in
+eval/evaluate_real_retrieval.py (reviewer PR #11 request).
 
-Logique de référence : fsm/aggregate.py — une ligne est évaluable uniquement
-si retrieval_excluded == False ET judge_failed == False.
+Reference logic: fsm/aggregate.py — a row is evaluable only if
+retrieval_excluded == False AND judge_failed == False.
 """
 import math
 
@@ -16,16 +16,13 @@ from eval.evaluate_real_retrieval import (
 )
 
 
-# --------------------------------------------------
-# Helpers de construction de DataFrames de test
-# --------------------------------------------------
 
 def make_results_df(flags):
-    """Construit un DataFrame de résultats simulé.
+    """Build a simulated results DataFrame.
 
-    flags : liste de tuples (retrieval_excluded, judge_failed) — booléens ou chaînes.
-    Chaque ligne est correcte (strict=True, status='correct') sauf mention contraire,
-    afin d'isoler l'effet des exclusions sur le dénominateur.
+    flags : list of (retrieval_excluded, judge_failed) tuples — booleans or strings.
+    Each row is correct (strict=True, status='correct') unless noted otherwise,
+    to isolate the effect of exclusions on the denominator.
     """
     rows = []
     for i, (re_flag, judge_flag) in enumerate(flags):
@@ -50,7 +47,7 @@ def make_results_df(flags):
 
 
 def make_merged_df(rows_spec):
-    """Construit un DataFrame 'merged' (benchmark + gold) minimal pour evaluate_merged."""
+    """Build a minimal 'merged' DataFrame (benchmark + gold) for evaluate_merged."""
     rows = []
     for spec in rows_spec:
         rows.append({
@@ -68,13 +65,10 @@ def make_merged_df(rows_spec):
     return pd.DataFrame(rows)
 
 
-# --------------------------------------------------
-# to_bool — interprétation fiable des flags
-# --------------------------------------------------
 
 class TestToBool:
     def test_string_false_is_not_true(self):
-        """Point clé reviewer : la chaîne 'False' ne doit PAS être True."""
+        """Key reviewer point: the string 'False' must NOT be True."""
         assert to_bool("False") is False
 
     def test_string_true(self):
@@ -99,9 +93,6 @@ class TestToBool:
         assert to_bool(0) is False
 
 
-# --------------------------------------------------
-# evaluate_merged — conservation des flags
-# --------------------------------------------------
 
 class TestEvaluateMergedPreservesFlags:
     def test_flags_kept_as_real_bools(self):
@@ -134,14 +125,11 @@ class TestEvaluateMergedPreservesFlags:
         assert len(evaluated) == 1
         assert bool(evaluated.loc[0, "retrieval_excluded"]) is False
         assert bool(evaluated.loc[0, "judge_failed"]) is False
-        # L'évaluation a bien tourné et les flags coexistent avec le résultat
+        # Evaluation ran and flags coexist with the result
         assert evaluated.loc[0, "status"] == "correct"
         assert evaluated.loc[0, "strict"] is True or bool(evaluated.loc[0, "strict"]) is True
 
 
-# --------------------------------------------------
-# summarize_results — exclusion du dénominateur
-# --------------------------------------------------
 
 class TestSummarizeExclusion:
     def test_both_flags_false_row_counted(self):
@@ -180,7 +168,7 @@ class TestSummarizeExclusion:
         assert s["evaluable"] == 2
         assert s["excluded_retrieval"] == 1
         assert s["excluded_judge"] == 1
-        # Une ligne avec les deux flags n'est exclue qu'UNE seule fois
+        # A row with both flags is excluded only ONCE
         assert s["excluded_total"] == 1
         assert s["correct"] == 2
 
@@ -194,9 +182,9 @@ class TestSummarizeExclusion:
         assert s["excluded_total"] == 2
 
     def test_per_category_only_evaluable_rows(self):
-        # Fixture : catégories cycliques sur i → [UC, MM, SS, UC] pour i=0..3.
-        # Lignes évaluables : i=0 (UC) et i=2 (SS) ;
-        # exclues : i=1 (MM, retrieval_excluded) et i=3 (UC, judge_failed).
+        # Fixture: cyclic categories over i -> [UC, MM, SS, UC] for i=0..3.
+        # Evaluable rows: i=0 (UC) and i=2 (SS);
+        # excluded: i=1 (MM, retrieval_excluded) and i=3 (UC, judge_failed).
         df = make_results_df([(False, False), (True, False), (False, False), (False, True)])
         s = summarize_results(df)
         assert s["by_category"]["Unit_Confusion"] == {
@@ -205,13 +193,13 @@ class TestSummarizeExclusion:
         assert s["by_category"]["Supersession"] == {
             "correct": 1, "total": 1, "accuracy": pytest.approx(1.0),
         }
-        # Multi_Model : sa seule ligne (i=1) est exclue → catégorie absente du
-        # résumé (seules les catégories avec des lignes évaluables y figurent,
-        # comme dans le print_summary historique).
+        # Multi_Model: its only row (i=1) is excluded -> category absent from
+        # summary (only categories with evaluable rows appear,
+        # as in the historical print_summary).
         assert "Multi_Model" not in s["by_category"]
 
     def test_mixed_accuracy_computed_on_evaluable_denominator(self):
-        """L'accuracy se calcule sur les évaluables, pas sur le total brut."""
+        """Accuracy is computed on evaluable rows, not the raw total."""
         df = make_results_df([(False, False), (True, False)])
         # La ligne exclue est retirée du dénominateur : 1 correct / 1 évaluable = 100 %
         s = summarize_results(df)
@@ -234,9 +222,9 @@ class TestSummarizeExclusion:
         assert s["excluded_total"] == 0
 
     def test_reference_scenario_39_rows_all_false(self):
-        """Scénario de référence : 39 lignes toutes évaluables → dénominateur 39."""
+        """Reference scenario: 39 rows all evaluable -> denominator 39."""
         df = make_results_df([(False, False)] * 39)
-        # Rendre 29 lignes correctes, 10 autres (5 incorrect, 5 incomplete)
+        # Make 29 rows correct, 10 others (5 incorrect, 5 incomplete)
         for i in range(29):
             df.loc[i, "strict"] = True
             df.loc[i, "status"] = "correct"

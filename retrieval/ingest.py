@@ -1,7 +1,7 @@
-"""ingest.py : lit les fichiers d'AD (data/*.txt|*.md) et indexe dans Chroma.
-Un fichier = un AD. fr_doc et ad_number depuis le nom de fichier.
-doc_type NPRM ou RULE déduit du texte.
-Dédoublonnage par hash. Indexe avec bge-large-en-v1.5.
+"""ingest.py — Read AD files (data/*.txt|*.md) and index them into Chroma.
+One file = one AD. fr_doc and ad_number from filename.
+doc_type NPRM or RULE derived from text. Deduplication by hash.
+Indexes with bge-large-en-v1.5.
 Usage: python ingest.py [--only FR_DOC1,FR_DOC2,...]"""
 import sys
 import re

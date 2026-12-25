@@ -1,52 +1,43 @@
-"""eval/answer_cleaner.py — Nettoyage conservateur des réponses générées.
+"""eval/answer_cleaner.py — Conservative cleaning of generated answers.
 
-Ce module fournit des fonctions pour nettoyer les réponses brutes du baseline
-tout en conservant l'information sémantique importante.
-La réponse originale n'est JAMAIS modifiée ; une version nettoyée est retournée
-en complément pour analyse comparative.
+This module provides functions to clean raw baseline answers while preserving
+important semantic information.
+The original answer is NEVER modified; a cleaned version is returned in addition
+for comparative analysis.
 """
 import re
 from typing import Optional
 
 
 def clean_generated_answer(raw: str) -> str:
-    """Nettoie une réponse générée de manière conservatrice.
+    """Clean a generated answer conservatively.
 
-    Règles :
-    - Retire les annotations de passage "(from Passage X)" et variantes
-    - Retire les préfixes "Not allowed (from Passage X)" / "Not specified (from Passage X)"
-    - Conserve les valeurs, dates, unités, références importantes
-    - Ne supprime PAS les réponses multiples (lignes séparées par \n)
-    - Ne garde PAS automatiquement seulement la première ligne
-    - Nettoie les espaces superflus
-
-    Args:
-        raw: Réponse brute telle que générée par le modèle.
-
-    Returns:
-        Réponse nettoyée, ou chaîne vide si l'entrée est vide/None.
+    Removes passage annotations "(from Passage X)" and variants, removes
+    "Not allowed"/"Not specified" passage prefixes, keeps values/dates/units/
+    references, preserves multiple answers and does not keep only the first
+    line, and cleans up extra spaces.
     """
     if not raw or not str(raw).strip():
         return ""
 
     text = str(raw).strip()
 
-    # 1. Retirer les annotations "(from Passage X)" et variantes
-    # Patterns : "(from Passage 1)", "(from Passage 12)", "[Passage 3]", etc.
+    # 1. Remove passage annotations "(from Passage X)" and variants
+    # Patterns: "(from Passage 1)", "(from Passage 12)", "[Passage 3]", etc.
     text = re.sub(r'\s*\(from Passage \d+\)', '', text, flags=re.IGNORECASE)
     text = re.sub(r'\s*\[Passage \d+\]', '', text, flags=re.IGNORECASE)
     text = re.sub(r'\s*\(source: Passage \d+\)', '', text, flags=re.IGNORECASE)
 
-    # 2. Retirer les lignes "Not allowed (from Passage X)" / "Not specified (from Passage X)"
-    # mais conserver le contenu informatif "Not allowed" / "Not specified"
+    # 2. Remove lines "Not allowed (from Passage X)" / "Not specified (from Passage X)"
+    # but keep the informative content "Not allowed" / "Not specified"
     lines = text.split('\n')
     cleaned_lines = []
     for line in lines:
         line = line.strip()
         if not line:
             continue
-        # Si la ligne ne contient QUE "Not allowed (from Passage X)" ou similaire,
-        # on garde juste "Not allowed" ou "Not specified"
+        # If the line contains ONLY "Not allowed (from Passage X)" or similar,
+        # keep just "Not allowed" or "Not specified"
         line = re.sub(r'^(Not allowed|Not specified)\s*\(from Passage \d+\)\.?$',
                       r'\1', line, flags=re.IGNORECASE)
         line = re.sub(r'^(Not allowed|Not specified)\s*\[Passage \d+\]\.?$',
@@ -54,35 +45,35 @@ def clean_generated_answer(raw: str) -> str:
         if line:
             cleaned_lines.append(line)
 
-    # 3. Rejoindre les lignes avec \n (conserver structure multi-réponses)
+    # 3. Rejoin lines with \n (preserve multi-answer structure)
     text = '\n'.join(cleaned_lines)
 
-    # 4. Nettoyer espaces multiples et retours ligne superflus
-    text = re.sub(r'[ \t]+', ' ', text)  # espaces/tabs multiples -> un espace
-    text = re.sub(r'\n{3,}', '\n\n', text)  # 3+ sauts ligne -> 2 max
+    # 4. Clean up extra spaces and extra line breaks
+    text = re.sub(r'[ \t]+', ' ', text)  # multiple spaces/tabs -> one space
+    text = re.sub(r'\n{3,}', '\n\n', text)  # 3+ line breaks -> max 2
     text = text.strip()
 
     return text
 
 
 def extract_first_answer_line(raw: str) -> str:
-    """Extrait la première ligne non-vide d'une réponse (pour analyse rapide).
+    """Extract the first non-empty line of an answer (for quick inspection).
 
-    NE PAS utiliser pour l'évaluation principale — seulement pour inspection.
+    DO NOT use for the main evaluation — inspection only.
     """
     if not raw:
         return ""
     for line in str(raw).split('\n'):
         line = line.strip()
         if line:
-            # Retirer annotation de passage si présente sur cette ligne
+            # Remove passage annotation if present on this line
             line = re.sub(r'\s*\(from Passage \d+\)\.?$', '', line, flags=re.IGNORECASE)
             return line
     return ""
 
 
 def has_multiple_answer_lines(raw: str) -> bool:
-    """Vérifie si la réponse contient plusieurs lignes non-vides distinctes."""
+    """Check whether the answer contains several distinct non-empty lines."""
     if not raw:
         return False
     lines = [l.strip() for l in str(raw).split('\n') if l.strip()]

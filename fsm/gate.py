@@ -22,18 +22,7 @@ _UNICODE_REPLACEMENTS = {
 
 
 def normalize_text(text: str) -> str:
-    """Collapse whitespace, normalize Unicode dashes/quotes to ASCII.
-
-    Doubled single-quote artifacts ('' -> ") are also collapsed so that
-    chunker-emitted ''...'' spans match sheet-emitted "..." spans in a
-    verbatim substring test.
-
-    Args:
-        text: Input string (may contain newlines, multi-spaces, Unicode punctuation).
-
-    Returns:
-        Normalized string with single spaces, ASCII dashes/quotes, no leading/trailing whitespace.
-    """
+    """Collapse whitespace, normalize Unicode dashes/quotes to ASCII."""
     if text is None:
         return ""
     # Replace Unicode punctuation with ASCII equivalents
@@ -51,16 +40,7 @@ def normalize_text(text: str) -> str:
 
 
 def verify_citation(cited_text: str | None, context: str) -> bool:
-    """Check if cited_text appears verbatim in context after normalization.
-
-    Args:
-        cited_text: The citation string to verify (may be None or empty).
-        context: Full context string to search within.
-
-    Returns:
-        True if cited_text is non-empty and its normalized form is a substring
-        of the normalized context; False otherwise.
-    """
+    """Check if cited_text appears verbatim in context after normalization."""
     if not cited_text or not cited_text.strip():
         return False
     norm_cited = normalize_text(cited_text)
@@ -75,19 +55,7 @@ def verify_citation(cited_text: str | None, context: str) -> bool:
 def verify_prosecutor_citation(
     prosecutor_out: ProsecutorOutput, context: str
 ) -> tuple[ProsecutorOutput, bool]:
-    """Verify Prosecutor's cited_text appears verbatim in context after normalization.
-
-    Args:
-        prosecutor_out: ProsecutorOutput with objection, cited_text, reason fields.
-        context: Full retrieved context string to search within.
-
-    Returns:
-        Tuple of (updated_prosecutor_out, citation_verified).
-        - If no objection: returns original + True.
-        - If objection with verified citation: returns original + True.
-        - If objection with unverified/missing citation: returns copy with
-          objection=False, reason prefixed with GATE_OVERRIDDEN, and citation_verified=False.
-    """
+    """Verify Prosecutor's cited_text appears verbatim in context after normalization."""
     # No objection → pass through unchanged
     if not prosecutor_out.objection:
         return prosecutor_out, True

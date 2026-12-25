@@ -1,23 +1,4 @@
-#!/usr/bin/env python3
-"""
-eval/run_technical_benchmark.py — Technical benchmarking for Adversarial Consensus.
-
-Uses the FSM debate graph to capture detailed timing metrics:
-- Generator time (Ollama)
-- Prosecutor time (Ollama)
-- Judge time (Groq)
-- Total debate time
-- Judge tokens consumed
-- Number of rounds
-- Termination reason
-- Ollama tokens/sec (from eval_duration)
-
-Run from repo root:
-    python -m eval.run_technical_benchmark Gold_Standard_Test_Set_FINAL_v5.6.xlsx
-
-Outputs to results/technical_benchmark/
-"""
-
+"""Technical benchmarking for Adversarial Consensus (timing metrics via the FSM debate graph)."""
 import csv
 import io
 import json
@@ -29,7 +10,6 @@ from pathlib import Path
 
 import pandas as pd
 
-# Add project root to path
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
@@ -37,10 +17,6 @@ if str(ROOT) not in sys.path:
 from fsm.graph import build_debate_graph, build_initial_state
 from schemas.outputs import GeneratorOutput, ProsecutorOutput, JudgeOutput
 
-
-# ----------------------------------------------------------------------
-# 1. LOAD DEV ROWS (oracle context from Gold Standard)
-# ----------------------------------------------------------------------
 
 def read_rows(path):
     """Read the exported sheet. Handles: Excel, CSV with various encodings/separators."""
@@ -84,10 +60,6 @@ def load_dev(path):
             and r.get("Question") and r.get("Source_Excerpt") and r.get("Ground_Truth_Answer")]
 
 
-# ----------------------------------------------------------------------
-# 2. RUN DEBATE WITH TIMING CAPTURE
-# ----------------------------------------------------------------------
-
 def run_debate_with_timing(question: str, context: str, row_id: str):
     """Run the full debate graph and return detailed timing breakdown."""
 
@@ -112,9 +84,6 @@ def run_debate_with_timing(question: str, context: str, row_id: str):
     round_num = final_state.get("round", 1)
     termination_reason = final_state.get("termination_reason", "")
     judge_failed = final_state.get("judge_failed", False)
-
-    # The FSM accumulates total_elapsed_s across all nodes
-    # But we need per-node timing. Let's also run with injected agents that capture per-node times.
 
     return {
         "total_elapsed_s": total_elapsed,
@@ -144,10 +113,6 @@ def run_judge_only_timing(question: str, context: str, generator_answer: str):
     result, elapsed, tokens = judge(question, context, generator_answer, "", scratch=False)
     return {"answer": result.get("final_answer", ""), "elapsed_s": elapsed, "tokens": tokens, "judge_failed": result.get("judge_failed", False)}
 
-
-# ----------------------------------------------------------------------
-# 3. MAIN BENCHMARK LOOP
-# ----------------------------------------------------------------------
 
 def main():
     if len(sys.argv) < 2:

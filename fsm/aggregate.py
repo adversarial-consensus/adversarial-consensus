@@ -23,18 +23,7 @@ class AggregateReport(TypedDict):
 
 
 def aggregate_debate_results(states: list[DebateState]) -> AggregateReport:
-    """Aggregate final DebateState dicts into summary statistics.
-
-    This helper reports aggregation statistics for debate results. It separates judge-failed and retrieval-excluded rows, and computes match-rate statistics over eligible rows.
-
-    Args:
-        states: List of final DebateState dicts from graph.invoke() runs.
-
-    Returns:
-        AggregateReport with:
-        - judge_failed_count / judge_failed_row_ids (reported separately)
-        - resolved_count and match rates over non-failed rows
-    """
+    """Aggregate final DebateState dicts into summary statistics."""
     if not states:
         return {
             "judge_failed_count": 0,

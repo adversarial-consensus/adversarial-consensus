@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """
-eval/run_evaluation.py — Point d'entrée principal pour l'évaluation offline.
+eval/run_evaluation.py — Main entry point for offline evaluation.
 
-Ce script orchestre toutes les étapes d'évaluation SANS lancer de modèles :
-1. Vérifier les fichiers d'entrée requis
-2. Calculer les métriques globales et par catégorie
-3. Calculer les intervalles de confiance Wilson 95%
-4. Exécuter les tests de McNemar appariés
-5. Appliquer la correction de Holm-Bonferroni
-6. Générer les fichiers de comparaison CSV
-7. Générer les figures
-8. Mettre à jour le rapport final
+This script orchestrates all evaluation steps without launching models:
+1. Check required input files
+2. Compute global and per-category metrics
+3. Compute 95% Wilson confidence intervals
+4. Run paired McNemar tests
+5. Apply Holm-Bonferroni correction
+6. Generate CSV comparison files
+7. Generate figures
+8. Update the final report
 
 Usage:
     python -m eval.run_evaluation
@@ -25,7 +25,7 @@ if str(ROOT) not in sys.path:
 
 
 def check_required_files():
-    """Vérifie que tous les fichiers d'entrée requis existent."""
+    """Check that all required input files exist."""
     required = [
         "results/baseline_integration_v2/baseline_dev39_evaluated_v2.csv",
         "results/adversarial_numeric_v2/adversarial_dev39_evaluated.csv",
@@ -49,7 +49,7 @@ def check_required_files():
 
 
 def run_metrics_calculation():
-    """Calcule les métriques globales et par catégorie."""
+    """Compute global and per-category metrics."""
     print("\n" + "=" * 60)
     print("1. CALCUL DES MÉTRIQUES GLOBALES ET PAR CATÉGORIE")
     print("=" * 60)
@@ -66,7 +66,7 @@ def run_metrics_calculation():
 
 
 def run_mcnemar_tests():
-    """Exécute les tests de McNemar avec correction de Holm-Bonferroni."""
+    """Run McNemar tests with Holm-Bonferroni correction."""
     print("\n" + "=" * 60)
     print("2. TESTS DE MCNEMAR + HOLM-BONFERRONI")
     print("=" * 60)
@@ -82,7 +82,7 @@ def run_mcnemar_tests():
 
 
 def run_figures():
-    """Génère les figures d'évaluation."""
+    """Generate evaluation figures."""
     print("\n" + "=" * 60)
     print("3. GÉNÉRATION DES FIGURES")
     print("=" * 60)
@@ -98,10 +98,10 @@ def run_figures():
 
 
 def load_dev(path):
-    """Lit les lignes DEV du Gold Standard sans dépendances FSM.
+    """Read DEV rows from the Gold Standard without FSM dependencies.
 
-    Copie locale de run_technical_benchmark.load_dev pour éviter d'importer
-    langgraph/pydantic/FSM dans le pipeline offline.
+    Local copy of run_technical_benchmark.load_dev to avoid importing
+    langgraph/pydantic/FSM into the offline pipeline.
     """
     import openpyxl
     import io
@@ -136,7 +136,7 @@ def load_dev(path):
 
 
 def verify_no_test_ids():
-    """Vérifie qu'aucun ID TEST n'est inclus dans les résultats."""
+    """Check that no TEST IDs are included in the results."""
     print("\n" + "=" * 60)
     print("4. VÉRIFICATION EXCLUSION QUESTIONS TEST")
     print("=" * 60)
@@ -166,7 +166,7 @@ def verify_no_test_ids():
 
 
 def verify_id_alignment():
-    """Vérifie l'alignement des IDs entre baseline et adversarial."""
+    """Check ID alignment between baseline and adversarial."""
     print("\n" + "=" * 60)
     print("5. VÉRIFICATION ALIGNEMENT IDs BASELINE/ADVERSARIAL")
     print("=" * 60)
@@ -190,7 +190,7 @@ def verify_id_alignment():
 
 
 def verify_category_distribution():
-    """Vérifie la distribution des catégories."""
+    """Check category distribution."""
     print("\n" + "=" * 60)
     print("6. VÉRIFICATION DISTRIBUTION CATÉGORIES")
     print("=" * 60)

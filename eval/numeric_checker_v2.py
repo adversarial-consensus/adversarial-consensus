@@ -1,10 +1,10 @@
-"""eval/numeric_checker_v2.py — Évaluateur déterministe amélioré (V2).
+"""eval/numeric_checker_v2.py — Improved deterministic evaluator (V2).
 
-Basé sur numeric_checker.py avec corrections ciblées :
-- ID 100 : détection formulations négatives de tolérance
-- ID 24 : exclusion dates Federal Register (métadonnées)
-- ID 64 : équivalence "or" ≡ "whichever occurs first" pour délais alternatifs
-- ID 10 : comportement strict conservé (distracteur = incorrect)
+Based on numeric_checker.py with targeted fixes:
+- ID 100: detection of negative tolerance formulations
+- ID 24: exclusion of Federal Register dates (metadata)
+- ID 64: "or" ≡ "whichever occurs first" equivalence for alternative delays
+- ID 10: strict behavior preserved (distractor = incorrect)
 """
 import re
 import unicodedata
@@ -17,10 +17,10 @@ from typing import Any
 # ============================================================
 
 def normalize_text(text: str) -> str:
-    """Normalise le texte pour faciliter les comparaisons."""
+    """Normalize text to facilitate comparisons."""
     text = unicodedata.normalize("NFKC", str(text or "")).lower()
 
-    # Corriger quelques caractères mal encodés.
+    # Fix a few misencoded characters.
     replacements = {
         "â€“": "-",
         "â€”": "-",
@@ -37,7 +37,7 @@ def normalize_text(text: str) -> str:
     for old, new in replacements.items():
         text = text.replace(old, new)
 
-    # 17,000 devient 17000, sans modifier les décimales.
+    # 17,000 becomes 17000, without modifying decimals.
     text = re.sub(r"(?<=\d),(?=\d{3}\b)", "", text)
     text = re.sub(r"\s+", " ", text)
 
@@ -70,7 +70,7 @@ DATE_PATTERNS = [
     re.compile(r"\b\d{1,2}/\d{1,2}/\d{4}\b"),
 ]
 
-# Pattern pour détecter les citations Federal Register : "XX FR XXXXX" ou "XX FR XXXXX, Date"
+# Pattern to detect Federal Register citations: "XX FR XXXXX" or "XX FR XXXXX, Date"
 FR_DOC_PATTERN = re.compile(
     r"\b\d{1,2}\s+FR\s+\d{4,6}\b",
     re.IGNORECASE,
@@ -78,14 +78,14 @@ FR_DOC_PATTERN = re.compile(
 
 
 def extract_dates(text: str) -> list[str]:
-    """Extrait les dates en excluant les dates de métadonnées Federal Register."""
+    """Extract dates excluding Federal Register metadata dates."""
     dates = []
     text_str = str(text or "")
     normalized = normalize_text(text_str)
 
-    # Identifier les positions des patterns FR Doc dans le texte normalisé
-    # On ne filtre que les dates qui sont DANS la citation FR (après la virgule)
-    # Pas toutes les dates à proximité.
+    # Identify positions of FR Doc patterns in the normalized text
+    # We only filter dates that are WITHIN the FR citation (after the comma)
+    # Not all dates nearby.
     fr_citation_ends = []
     for match in FR_DOC_PATTERN.finditer(normalized):
         # La citation FR se termine typiquement par ", Date" - on marque la fin du pattern FR
@@ -93,12 +93,12 @@ def extract_dates(text: str) -> list[str]:
         fr_citation_ends.append(match.end())
 
     def is_fr_metadata_date(match_start: int, text_before_match: str) -> bool:
-        """Vérifie si cette date fait partie d'une citation FR Doc (ex: '89 FR 73264, September 10, 2024')."""
+        """Check whether this date is part of an FR Doc citation (e.g. '89 FR 73264, September 10, 2024')."""
         for fr_end in fr_citation_ends:
-            # La date doit être après le pattern FR et dans les ~60 caractères
+            # The date must be after the FR pattern and within ~60 characters
             if fr_end < match_start <= fr_end + 60:
-                # Vérifier qu'il y a une virgule entre le FR pattern et la date
-                # (format typique: "XX FR XXXXX, Month DD, YYYY")
+                # Check there is a comma between the FR pattern and the date
+                # (typical format: "XX FR XXXXX, Month DD, YYYY")
                 between = normalized[fr_end:match_start]
                 if "," in between:
                     return True
@@ -108,11 +108,11 @@ def extract_dates(text: str) -> list[str]:
         for match in pattern.finditer(text_str):
             raw = match.group(0).replace(",", "").strip()
 
-            # Vérifier si cette date est une métadonnée FR Doc
+            # Check whether this date is FR Doc metadata
             match_start = match.start()
-            # Regarder le texte normalisé avant la date pour voir s'il y a un FR pattern + virgule
+            # Look at normalized text before the date to see if there is an FR pattern + comma
             if is_fr_metadata_date(match_start, normalized[:match_start]):
-                continue  # Ignorer cette date (métadonnée FR)
+                continue  # Ignore this date (FR metadata)
 
             formats = [
                 "%B %d %Y",
@@ -133,7 +133,7 @@ def extract_dates(text: str) -> list[str]:
 
 
 def extract_dates_inclusive(text: str) -> list[str]:
-    """Version qui n'exclut PAS les dates FR Doc (pour comparer vérité vs réponse)."""
+    """Version that does NOT exclude FR Doc dates (for comparing truth vs answer)."""
     dates = []
     text_str = str(text or "")
 
@@ -163,7 +163,7 @@ def extract_dates_inclusive(text: str) -> list[str]:
 # 3. EXTRACTION DES QUANTITES ET UNITES
 # ============================================================
 
-# Les unités spécifiques doivent apparaître avant les unités génériques.
+# Specific units must appear before generic units.
 UNIT_PATTERNS = [
     (r"hours?\s+time[- ]in[- ]service|hours?\s+tis", "hours_tis"),
     (r"flight\s+hours?", "flight_hours"),
@@ -198,8 +198,8 @@ def normalize_unit(raw: str) -> str:
 
 def extract_units(text: str) -> list[str]:
     """
-    Extrait les unités même lorsqu'elles ne sont pas précédées d'un nombre.
-    Exemple : 'hours time-in-service' -> ['hours_tis'].
+    Extract units even when not preceded by a number.
+    Example: 'hours time-in-service' -> ['hours_tis'].
     """
     normalized = normalize_text(text)
     units = []
@@ -213,8 +213,8 @@ def extract_units(text: str) -> list[str]:
 
 def extract_quantities(text: str) -> list[tuple[str, str]]:
     """
-    Extrait les couples (valeur, unité).
-    Exemple : '17,000 CSN' -> [('17000', 'csn')].
+    Extract (value, unit) pairs.
+    Example: '17,000 CSN' -> [('17000', 'csn')].
     """
     normalized = normalize_text(text)
     quantities = []
@@ -285,11 +285,11 @@ def extract_software_versions(text: str) -> list[str]:
 
 
 def extract_tolerances(text: str) -> list[str]:
-    """Extrait les tolérances en gérant les formulations négatives."""
+    """Extract tolerances, handling negative formulations."""
     normalized = normalize_text(text)
 
-    # 1. DÉTECTION NÉGATIVE : formulations explicites de négation de tolérance
-    # Ces patterns indiquent "aucune tolérance" même si un % est mentionné
+    # 1. NEGATIVE DETECTION: explicit tolerance negation formulations
+    # These patterns indicate "no tolerance" even if a % is mentioned
     NEGATION_PATTERNS = [
         r"\bdoes\s+not\s+allow\b.*\btolerance\b",
         r"\bdoesn't\s+allow\b.*\btolerance\b",
@@ -310,11 +310,11 @@ def extract_tolerances(text: str) -> list[str]:
         if re.search(pattern, normalized):
             return ["no_tolerance"]
 
-    # 2. "0%" explicite = no_tolerance
+    # 2. Explicit "0%" = no_tolerance
     if re.search(r"(?<![\d.])0(?:\.0+)?\s*%", normalized):
         return ["no_tolerance"]
 
-    # 3. Pourcentages positifs (seulement si pas de négation détectée)
+    # 3. Positive percentages (only if no negation detected)
     values = re.findall(
         r"(?<!\d)(\d+(?:\.\d+)?)\s*%",
         normalized,
@@ -352,7 +352,7 @@ def extract_components(text: str) -> dict[str, list]:
 # ============================================================
 
 def compare_lists(expected: list, predicted: list):
-    """Retourne les éléments attendus manquants et les éléments en trop."""
+    """Return missing expected elements and extra elements."""
     remaining = predicted.copy()
     missing = []
 
@@ -374,7 +374,7 @@ def has_values(data: dict) -> bool:
 # ============================================================
 
 def _has_two_alternative_quantities(text: str) -> bool:
-    """Vérifie si le texte contient deux quantités alternatives (X or Y)."""
+    """Check whether text contains two alternative quantities (X or Y)."""
     normalized = normalize_text(text)
     quantities = extract_quantities(text)
     # Au moins 2 quantités + présence de "or" comme séparateur d'alternatives

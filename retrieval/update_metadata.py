@@ -1,4 +1,4 @@
-"""update_metadata.py : met à jour les métadonnées des chunks existants dans chroma_db."""
+"""update_metadata.py — Update metadata for existing chunks in chroma_db."""
 import sys
 from pathlib import Path
 

@@ -1,9 +1,9 @@
-"""eval/mcnemar_test.py — Test de McNemar pour comparaisons appariées.
+"""eval/mcnemar_test.py — McNemar test for paired comparisons.
 
-Compare les prédictions binaires (correct/incorrect) sur les mêmes 39 questions DEV.
-Utilise le test exact binomial (McNemar exact) lorsque b+c <= 25,
-sinon la version avec correction de continuité (Edwards).
-Inclut la correction de Holm-Bonferroni pour comparaisons multiples.
+Compares binary predictions (correct/incorrect) on the same 39 DEV questions.
+Uses the exact binomial test (exact McNemar) when b+c <= 25,
+otherwise the continuity-corrected version (Edwards).
+Includes Holm-Bonferroni correction for multiple comparisons.
 """
 import math
 import sys
@@ -18,16 +18,9 @@ if str(ROOT) not in sys.path:
 
 
 def holm_bonferroni(p_values: list[float], alpha: float = 0.05) -> list[dict]:
-    """
-    Correction de Holm-Bonferroni pour comparaisons multiples (procédure step-down).
+    """Holm-Bonferroni correction for multiple comparisons (step-down procedure).
 
-    Args:
-        p_values: Liste des p-values brutes
-        alpha: Seuil de significativité global (défaut 0.05)
-
-    Returns:
-        Liste de dictionnaires avec p-value brute, p-value ajustée, et décision.
-        L'ordre de sortie correspond à l'ordre d'entrée original.
+    Takes raw p-values and returns adjusted p-values with decisions, in original input order.
     """
     m = len(p_values)
     if m == 0:
@@ -75,7 +68,7 @@ def holm_bonferroni(p_values: list[float], alpha: float = 0.05) -> list[dict]:
 
 
 def wilson_interval(successes: int, total: int, z: float = 1.96):
-    """Intervalle de confiance de Wilson à 95 %."""
+    """95% Wilson confidence interval."""
     if total == 0:
         return None, None
     p = successes / total
@@ -87,10 +80,10 @@ def wilson_interval(successes: int, total: int, z: float = 1.96):
 
 
 def mcnemar_exact(b: int, c: int) -> float:
-    """Test exact binomial de McNemar (bilateral).
+    """Exact bilateral binomial McNemar test.
 
-    Sous H0 : b et c suivent une Binomiale(n=b+c, p=0.5).
-    p-value = 2 * min(P(X <= min(b,c)), P(X >= max(b,c))) où X ~ Bin(b+c, 0.5)
+    Under H0: b and c follow a Binomial(n=b+c, p=0.5).
+    p-value = 2 * min(P(X <= min(b,c)), P(X >= max(b,c))) where X ~ Bin(b+c, 0.5).
     """
     n = b + c
     if n == 0:
@@ -107,7 +100,7 @@ def mcnemar_exact(b: int, c: int) -> float:
 
 
 def mcnemar_continuity_corrected(b: int, c: int) -> tuple[float, float]:
-    """Test de McNemar avec correction de continuité d'Edwards.
+    """McNemar test with Edwards continuity correction.
 
     Chi2 = (|b - c| - 1)^2 / (b + c)
     p-value = 1 - chi2.cdf(chi2, df=1)
@@ -122,7 +115,7 @@ def mcnemar_continuity_corrected(b: int, c: int) -> tuple[float, float]:
 
 
 def mcnemar_asymptotic(b: int, c: int) -> tuple[float, float]:
-    """Test de McNemar asymptotique (sans correction).
+    """Asymptotic McNemar test (no correction).
 
     Chi2 = (b - c)^2 / (b + c)
     """
@@ -142,17 +135,9 @@ def run_mcnemar_comparison(
     adversarial_col: str = "Strict_Correct_Judge",
     comparison_name: str = "Baseline V2 vs Adversarial Judge"
 ) -> dict:
-    """Exécute le test de McNemar entre deux configurations.
+    """Run the McNemar test between two configurations.
 
-    Args:
-        baseline_df: DataFrame avec évaluation Baseline V2
-        adversarial_df: DataFrame avec évaluation Adversarial
-        baseline_col: Colonne booléenne correct/incorrect pour Baseline
-        adversarial_col: Colonne booléenne correct/incorrect pour Adversarial
-        comparison_name: Nom pour l'affichage
-
-    Returns:
-        Dictionnaire avec résultats du test
+    Merges on ID, counts discordances, and returns test results as a dictionary.
     """
     # Fusionner sur ID
     baseline_subset = baseline_df[["ID", baseline_col]].rename(columns={baseline_col: "baseline_correct"})
@@ -168,8 +153,8 @@ def run_mcnemar_comparison(
     merged["adversarial_correct"] = merged["adversarial_correct"].fillna(False).astype(bool)
 
     # Compter les discordances
-    # b : Baseline incorrecte, Adversarial correcte
-    # c : Baseline correcte, Adversarial incorrecte
+    # b: Baseline incorrect, Adversarial correct
+    # c: Baseline correct, Adversarial incorrect
     b = int((~merged["baseline_correct"] & merged["adversarial_correct"]).sum())
     c = int((merged["baseline_correct"] & ~merged["adversarial_correct"]).sum())
 
@@ -315,9 +300,9 @@ def main():
 
     results = oracle_results + ([rag_result] if rag_result is not None else [])
 
-    # Correction de Holm-Bonferroni — famille unique de 4 tests.
-    # FIX : Holm est alimenté avec les p-values exactes
-    # non arrondies (recommended_p_exact), pas les valeurs arrondies à 6 décimales.
+    # Holm-Bonferroni correction — single family of 4 tests.
+    # FIX: Holm is fed exact p-values (recommended_p_exact),
+    # not values rounded to 6 decimals.
     print(f"\n{'='*70}")
     print("CORRECTION DE HOLM-BONFERRONI (alpha=0.05, famille de 4 tests)")
     print(f"{'='*70}")

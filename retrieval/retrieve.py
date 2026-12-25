@@ -1,4 +1,4 @@
-"""retrieve.py : retrieve(question, ad_number) -> liste de passages, filtre sur l'AD avant la recherche dense."""
+"""retrieve.py — retrieve(question, ad_number) -> list of passages, filter by AD before dense search."""
 import re
 
 import chromadb
@@ -7,7 +7,7 @@ from sentence_transformers import SentenceTransformer
 DB_DIR = "chroma_db"
 COLLECTION = "ads"
 MODEL_NAME = "BAAI/bge-large-en-v1.5"
-# bge recommande ce préfixe pour les requêtes
+# bge recommends this prefix for queries
 QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 
 _model = None
@@ -22,7 +22,7 @@ def _init():
 
 
 def _where(ad_number: str):
-    """Accepte '2026-14-10', '2026–14–10' ou 'FR Doc 2026-20930'."""
+    """Accepts '2026-14-10', '2026–14–10' or 'FR Doc 2026-20930'."""
     a = ad_number.strip().translate(str.maketrans({"–": "-", "—": "-"}))
     m = re.match(r"FR Doc\s+(\S+)", a, re.I)
     if m:

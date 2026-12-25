@@ -1,9 +1,9 @@
-"""eval/integrate_baseline_v2.py — Intégration Baseline Single-Pass + Auto-Grader V2.
+"""eval/integrate_baseline_v2.py — Baseline Single-Pass + Auto-Grader V2 integration.
 
-Version utilisant numeric_checker_v2.py (corrections ciblées ID 100, 24, 64, 10).
-Compare V1 vs V2 sur les 39 questions DEV.
-Ne modifie aucun fichier existant. Utilise exclusivement les 39 questions DEV.
-Les 21 questions TEST sont explicitement exclues et protégées.
+Uses numeric_checker_v2.py (targeted fixes for IDs 100, 24, 64, 10).
+Compares V1 vs V2 on the 39 DEV questions.
+Modifies no existing file. Uses only the 39 DEV questions.
+The 21 TEST questions are explicitly excluded and protected.
 """
 import argparse
 import json
@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pandas as pd
 
-# Ajouter la racine du projet au chemin Python
+# Add project root to Python path
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
@@ -22,9 +22,6 @@ from eval.numeric_checker_v2 import evaluate_answer
 from eval.answer_cleaner import clean_generated_answer
 
 
-# --------------------------------------------------
-# 1. CONFIGURATION
-# --------------------------------------------------
 
 DATASET = ROOT / "Gold_Standard_Test_Set_FINAL_v5.6.xlsx"
 BASELINE_CSV = ROOT / "baseline_dev_39.csv"
@@ -35,12 +32,10 @@ SUMMARY_OUTPUT = OUTPUT_DIR / "baseline_dev39_metrics_v2.csv"
 COMPARISON_OUTPUT = OUTPUT_DIR / "v1_vs_v2_comparison.csv"
 
 
-# --------------------------------------------------
 # 2. UTILITAIRES
-# --------------------------------------------------
 
 def normalize_id(value) -> str:
-    """Normalise les IDs pour comparer Excel et CSV."""
+    """Normalize IDs to compare Excel and CSV."""
     if pd.isna(value):
         return ""
     text = str(value).strip()
@@ -50,14 +45,14 @@ def normalize_id(value) -> str:
 
 
 def safe_text(value) -> str:
-    """Convertit une cellule en texte sans produire 'nan'."""
+    """Convert a cell to text without producing 'nan'."""
     if pd.isna(value):
         return ""
     return str(value).strip()
 
 
 def wilson_interval(successes: int, total: int, z: float = 1.96):
-    """Intervalle de confiance de Wilson à 95 %."""
+    """95% Wilson confidence interval."""
     if total == 0:
         return None, None
 
@@ -78,19 +73,9 @@ def wilson_interval(successes: int, total: int, z: float = 1.96):
     return max(0.0, center - margin), min(1.0, center + margin)
 
 
-# --------------------------------------------------
-# 3. CHARGEMENT ET VALIDATION
-# --------------------------------------------------
 
 def load_and_validate() -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Charge le baseline CSV et le Gold Standard, valide la cohérence.
-
-    Returns:
-        Tuple (baseline_df, gold_dev_df)
-
-    Raises:
-        ValueError: Si validation échoue (doublons, IDs manquants, TEST détectées, etc.)
-    """
+    """Load baseline CSV and Gold Standard, validating consistency."""
     # 1. Charger baseline CSV
     if not BASELINE_CSV.exists():
         raise FileNotFoundError(f"Baseline CSV introuvable : {BASELINE_CSV}")
@@ -122,7 +107,7 @@ def load_and_validate() -> tuple[pd.DataFrame, pd.DataFrame]:
     print(f"  DEV : {len(gold_dev)} questions")
     print(f"  TEST : {len(gold_test)} questions (EXCLUES)")
 
-    # 4. PROTECTION : Vérifier qu'aucune question TEST n'est dans le baseline
+    # Protection: verify no TEST question is in the baseline
     baseline_ids = set(baseline["ID"].apply(normalize_id))
     test_ids = set(gold_test["ID"].apply(normalize_id))
 
@@ -134,7 +119,7 @@ def load_and_validate() -> tuple[pd.DataFrame, pd.DataFrame]:
             "Arrêt pour protéger l'intégrité du test set."
         )
 
-    # 5. Valider IDs baseline
+    # Validate baseline IDs
     baseline["ID_norm"] = baseline["ID"].apply(normalize_id)
 
     if (baseline["ID_norm"] == "").any():
@@ -146,13 +131,13 @@ def load_and_validate() -> tuple[pd.DataFrame, pd.DataFrame]:
         ].tolist()
         raise ValueError(f"IDs en double dans le baseline : {dup_ids}")
 
-    # 6. Valider IDs Gold Standard DEV
+    # Validate Gold Standard DEV IDs
     gold_dev["ID_norm"] = gold_dev["ID"].apply(normalize_id)
 
     if gold_dev["ID_norm"].duplicated().any():
         raise ValueError("Le Gold Standard DEV contient des IDs en double.")
 
-    # 7. Vérifier correspondance exacte des 39 IDs DEV
+    # Verify exact match of the 39 DEV IDs
     dev_ids = set(gold_dev["ID_norm"])
     baseline_ids = set(baseline["ID_norm"])
 
@@ -172,21 +157,10 @@ def load_and_validate() -> tuple[pd.DataFrame, pd.DataFrame]:
     return baseline, gold_dev
 
 
-# --------------------------------------------------
-# 4. ÉVALUATION V2
-# --------------------------------------------------
 
 def evaluate_baseline_v2(baseline: pd.DataFrame, gold_dev: pd.DataFrame) -> pd.DataFrame:
-    """Évalue chaque réponse du baseline avec le Numeric Checker V2.
-
-    Args:
-        baseline: DataFrame avec les résultats du baseline (39 lignes DEV)
-        gold_dev: DataFrame Gold Standard filtré DEV (39 lignes)
-
-    Returns:
-        DataFrame enrichi avec colonnes d'évaluation V2.
-    """
-    # Préparer colonnes de référence depuis Gold Standard
+    """Evaluate each baseline response with Numeric Checker V2."""
+    # Prepare reference columns from Gold Standard
     reference_columns = [
         "AD_Number",
         "Trap_Category",
@@ -195,10 +169,10 @@ def evaluate_baseline_v2(baseline: pd.DataFrame, gold_dev: pd.DataFrame) -> pd.D
         "Distractor",
     ]
 
-    # Supprimer les colonnes de référence du baseline (elles viennent du Gold Standard)
+    # Remove reference columns from baseline (they come from Gold Standard)
     baseline_clean = baseline.drop(columns=reference_columns, errors="ignore")
 
-    # Jointure sur ID normalisé
+    # Join on normalized ID
     merged = baseline_clean.merge(
         gold_dev[["ID_norm"] + reference_columns],
         on="ID_norm",
@@ -214,7 +188,7 @@ def evaluate_baseline_v2(baseline: pd.DataFrame, gold_dev: pd.DataFrame) -> pd.D
 
     merged = merged.drop(columns=["_merge", "ID_norm"])
 
-    # Colonnes de sortie pour l'évaluation
+    # Output columns for evaluation
     statuses = []
     strict_values = []
     distractor_values = []
@@ -223,16 +197,16 @@ def evaluate_baseline_v2(baseline: pd.DataFrame, gold_dev: pd.DataFrame) -> pd.D
     cleaned_answers = []
 
     for _, row in merged.iterrows():
-        # Réponse originale (brute)
+        # Original (raw) response
         raw_answer = safe_text(row["Generated_Answer"])
         error = safe_text(row["Error"]) if "Error" in merged.columns else ""
 
-        # Version nettoyée (pour analyse comparative)
+        # Cleaned version (for comparative analysis)
         cleaned = clean_generated_answer(raw_answer)
         cleaned_answers.append(cleaned)
 
         if error or not raw_answer:
-            # Réponse vide ou erreur technique -> incomplete
+            # Empty response or technical error -> incomplete
             evaluation = {
                 "status": "incomplete",
                 "strict": False,
@@ -241,7 +215,7 @@ def evaluate_baseline_v2(baseline: pd.DataFrame, gold_dev: pd.DataFrame) -> pd.D
                 "extra": {},
             }
         else:
-            # Évaluation avec le Numeric Checker V2 sur la réponse ORIGINALE
+            # Evaluate with Numeric Checker V2 on the ORIGINAL response
             evaluation = evaluate_answer(
                 truth=safe_text(row["Ground_Truth_Answer"]),
                 answer=raw_answer,
@@ -271,18 +245,15 @@ def evaluate_baseline_v2(baseline: pd.DataFrame, gold_dev: pd.DataFrame) -> pd.D
     merged["Extra_V2"] = extra_values
     merged["Generated_Answer_Cleaned"] = cleaned_answers
 
-    # Renommer la réponse originale pour clarté
+    # Rename original response for clarity
     merged = merged.rename(columns={"Generated_Answer": "Generated_Answer_Raw"})
 
     return merged
 
 
-# --------------------------------------------------
-# 5. CALCUL DES MÉTRIQUES
-# --------------------------------------------------
 
 def calculate_metrics(df: pd.DataFrame, group_name: str, suffix: str = "V2") -> dict:
-    """Calcule les métriques pour un groupe (global ou par catégorie)."""
+    """Calculate metrics for a group (global or per category)."""
     total = len(df)
 
     correct = int(df[f"Strict_Correct_{suffix}"].fillna(False).astype(bool).sum())
@@ -296,7 +267,7 @@ def calculate_metrics(df: pd.DataFrame, group_name: str, suffix: str = "V2") -> 
     accuracy = correct / total if total else 0.0
     lower, upper = wilson_interval(correct, total)
 
-    # Temps moyens sur réponses valides (non vides, sans erreur)
+    # Average times on valid responses (non-empty, no error)
     answers = (
         df["Generated_Answer_Raw"].astype("string").fillna("").str.strip()
         if "Generated_Answer_Raw" in df.columns
@@ -353,7 +324,7 @@ def calculate_metrics(df: pd.DataFrame, group_name: str, suffix: str = "V2") -> 
 
 
 def compute_all_metrics(evaluated: pd.DataFrame, suffix: str = "V2") -> pd.DataFrame:
-    """Calcule métriques globales + par catégorie."""
+    """Compute global and per-category metrics."""
     summary = [calculate_metrics(evaluated, "GLOBAL", suffix)]
 
     for category in ("Unit_Confusion", "Multi_Model", "Supersession"):
@@ -364,12 +335,9 @@ def compute_all_metrics(evaluated: pd.DataFrame, suffix: str = "V2") -> pd.DataF
     return pd.DataFrame(summary)
 
 
-# --------------------------------------------------
-# 6. COMPARAISON V1 vs V2
-# --------------------------------------------------
 
 def load_v1_results() -> pd.DataFrame:
-    """Charge les résultats V1 existants pour comparaison."""
+    """Load existing V1 results for comparison."""
     v1_detail = ROOT / "results" / "baseline_integration" / "baseline_dev39_evaluated.csv"
     if v1_detail.exists():
         return pd.read_csv(v1_detail)
@@ -377,7 +345,7 @@ def load_v1_results() -> pd.DataFrame:
 
 
 def compare_v1_v2(v2_evaluated: pd.DataFrame, v1_df: pd.DataFrame | None) -> pd.DataFrame:
-    """Compare les résultats V1 et V2 question par question."""
+    """Compare V1 and V2 results question by question."""
     if v1_df is None:
         print("Aucun résultat V1 trouvé pour comparaison.")
         return pd.DataFrame()
@@ -430,15 +398,12 @@ def compare_v1_v2(v2_evaluated: pd.DataFrame, v1_df: pd.DataFrame | None) -> pd.
     return merged
 
 
-# --------------------------------------------------
-# 7. EXPORT
-# --------------------------------------------------
 
 def export_results(evaluated: pd.DataFrame, metrics: pd.DataFrame, comparison: pd.DataFrame):
-    """Exporte les résultats détaillés, le résumé métriques et la comparaison V1/V2."""
+    """Export detailed results, metrics summary, and V1/V2 comparison."""
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
-    # Ordre des colonnes pour le détail
+    # Column order for detail
     detail_columns = [
         "ID",
         "AD_Number",
@@ -461,7 +426,7 @@ def export_results(evaluated: pd.DataFrame, metrics: pd.DataFrame, comparison: p
         "Extra_V2",
     ]
 
-    # Ne garder que les colonnes qui existent
+    # Keep only existing columns
     existing_detail = [c for c in detail_columns if c in evaluated.columns]
     evaluated[existing_detail].to_csv(DETAIL_OUTPUT, index=False, encoding="utf-8-sig")
 
@@ -477,12 +442,9 @@ def export_results(evaluated: pd.DataFrame, metrics: pd.DataFrame, comparison: p
         print(f"  Comparaison V1 vs V2 : {COMPARISON_OUTPUT}")
 
 
-# --------------------------------------------------
-# 8. PIPELINE PRINCIPAL
-# --------------------------------------------------
 
 def run_integration(allow_partial: bool = False):
-    """Exécute le pipeline complet d'intégration et évaluation V2."""
+    """Run the full V2 integration and evaluation pipeline."""
     print("=" * 60)
     print("INTÉGRATION BASELINE SINGLE-PASS + AUTO-GRADER V2")
     print("=" * 60)
@@ -490,33 +452,33 @@ def run_integration(allow_partial: bool = False):
     # 1. Charger et valider
     baseline, gold_dev = load_and_validate()
 
-    # Vérification optionnelle : nombre de lignes
+    # Optional check: row count
     if not allow_partial and len(baseline) != 39:
         raise ValueError(
             f"Le baseline contient {len(baseline)} lignes au lieu de 39. "
             "Utilisez --allow-partial pour ignorer."
         )
 
-    # 2. Évaluer avec V2
+    # Evaluate with V2
     print("\nÉvaluation des réponses avec Numeric Checker V2...")
     evaluated_v2 = evaluate_baseline_v2(baseline, gold_dev)
 
-    # 3. Calculer métriques V2
+    # Calculate V2 metrics
     print("Calcul des métriques V2...")
     metrics_v2 = compute_all_metrics(evaluated_v2, "V2")
 
-    # 4. Charger V1 et comparer
+    # Load V1 and compare
     print("Chargement des résultats V1 pour comparaison...")
     v1_results = load_v1_results()
     comparison = compare_v1_v2(evaluated_v2, v1_results)
 
-    # 5. Afficher résumé V2
+    # Display V2 summary
     print("\n" + "=" * 60)
     print("RÉSULTATS DE L'ÉVALUATION V2")
     print("=" * 60)
     print(metrics_v2.to_string(index=False))
 
-    # 6. Afficher comparaison
+    # Display comparison
     if not comparison.empty:
         print("\n" + "=" * 60)
         print("COMPARAISON V1 vs V2")
@@ -524,14 +486,14 @@ def run_integration(allow_partial: bool = False):
         change_counts = comparison["Change"].value_counts()
         print(change_counts.to_string())
 
-        # Détail par catégorie
+        # Detail by category
         for cat in ("Unit_Confusion", "Multi_Model", "Supersession"):
             cat_comp = comparison[comparison["Trap_Category"] == cat]
             if not cat_comp.empty:
                 print(f"\n  {cat}:")
                 print(cat_comp["Change"].value_counts().to_string())
 
-        # Lister les fixes et régressions
+        # List fixes and regressions
         fixed = comparison[comparison["Change"] == "fixed"]
         regressions = comparison[comparison["Change"] == "regression"]
         if not fixed.empty:
@@ -546,9 +508,6 @@ def run_integration(allow_partial: bool = False):
     return evaluated_v2, metrics_v2, comparison
 
 
-# --------------------------------------------------
-# 9. ENTRY POINT
-# --------------------------------------------------
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
