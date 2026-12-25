@@ -96,6 +96,22 @@
   breakable
 }
 
+% --- Fix espaces vides entre tableaux et figures ---
+\raggedbottom
+\makeatletter
+\setlength{\@fptop}{0pt}
+\setlength{\@fpsep}{14pt}
+\setlength{\@fpbot}{0pt plus 1fil}
+\makeatother
+
+\setlength{\floatsep}{10pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{12pt plus 2pt minus 2pt}
+\setlength{\intextsep}{10pt plus 2pt minus 2pt}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.85}
+
 \begin{document}
 
 % ------------------------------------------------------------
@@ -149,11 +165,11 @@
 \addcontentsline{toc}{section}{R\'esum\'e}
 Les directives de navigabilit\'e a\'eronautique (\emph{Airworthiness Directives}, AD) publi\'ees par la FAA imposent des seuils num\'eriques, des unit\'es de mesure et des r\`egles d'abrogation particuli\`erement stricts. Bien que les architectures RAG (\emph{Retrieval-Augmented Generation}) classiques r\'eduisent les hallucinations li\'ees \`a l'absence de connaissances, elles restent expos\'ees aux \textbf{erreurs d'extraction ancr\'ee} (\emph{grounded-extraction failures}) : m\^eme face \`a un contexte exact, un petit mod\`ele de langage (7B param\`etres) peut confondre deux unit\'es, m\'elanger un ancien AD abrog\'e et le nouveau, recopier une liste brute au lieu d'extraire un nombre, ou alt\'erer une citation.
 
-Ce rapport pr\'esente \textbf{Adversarial Consensus}, un pipeline RAG multi-agents orchestr\'e par un automate d'\'etats finis (\textbf{LangGraph}) limit\'e \`a deux tours de d\'ebat : un \textbf{Generator} local (\texttt{mistral:7b}, 7,2B), un \textbf{Citation Gate} d\'eterministe v\'erifiant la pr\'esence mot pour mot (\emph{verbatim}) de la citation, un \textbf{Prosecutor} local de famille distincte (\texttt{qwen2.5:7b}, 7,6B) et un \textbf{Judge} cloud (\texttt{openai/gpt-oss-120b} via Groq API). L'infrastructure locale a \'et\'e d\'eploy\'ee et mesur\'ee sur une station portable HP Omen disposant de \textbf{8\,Go de VRAM}, o\`u la quantification \texttt{Q4\_K\_M} permet une ex\'ecution 100\,\% GPU (4,96\,Go et 4,76\,Go) mais impose une alternance m\'emoire mesur\'ee entre les deux mod\`eles (temps moyen de chargement de 3,80\,s par appel sur 4,07\,s de temps mural, soit 93,4\,\% du temps d'une passe altern\'ee). Sur les \textbf{39 questions DEV} du jeu de donn\'ees final (\textbf{60 questions actives}, toutes v\'erifi\'ees par relecture crois\'ee : \textbf{39 \texttt{dev}} et \textbf{21 \texttt{test} scell\'ees}), la passe du 10 d\'ecembre atteint un consensus dans \textbf{61,5\,\% des cas} (24/39 : 15 en R1, 9 en R2), tandis que le \emph{Citation Gate} signale \textbf{48,7\,\% de citations non verbatim} (19/39) chez le Generator (dont 14 convergent malgr\'e tout vers un consensus). Dans les fichiers d'ablation DEV existants (\texttt{dev\_results\_ablation39.csv} et \texttt{dev\_results\_judgeall39.csv}, 6--7 d\'ecembre), le \textbf{Judge complet} atteint \textbf{30/39 (76,92\,\%)} en \emph{Strict match} et \textbf{37/39 (94,87\,\%)} en \emph{Lenient match}, contre 28/39 et 36/39 pour le Generator seul (tendance favorable non significative, $p = 0{,}500$ au test exact de McNemar). Une \'etude de cas sur \textbf{AD 2026-21-13} (Ontic Group~1, ID~60) illustre la correction d'une erreur d'extraction ancr\'ee (\emph{liste brute} $\rightarrow$ \texttt{'9'}), et une interface \textbf{NiceGUI} permet d'auditer le d\'ebat en temps r\'eel.
+Ce rapport pr\'esente \textbf{Adversarial Consensus}, un pipeline RAG multi-agents orchestr\'e par un automate d'\'etats finis (\textbf{LangGraph}) limit\'e \`a deux tours de d\'ebat : un \textbf{Generator} local (\texttt{mistral:7b}, 7,2B), un \textbf{Citation Gate} d\'eterministe v\'erifiant la pr\'esence mot pour mot (\emph{verbatim}) de la citation, un \textbf{Prosecutor} local de famille distincte (\texttt{qwen2.5:7b}, 7,6B) et un \textbf{Judge} cloud (\texttt{openai/gpt-oss-120b} via Groq API). L'infrastructure locale a \'et\'e d\'eploy\'ee et mesur\'ee sur une station portable HP Omen disposant de \textbf{8\,Go de VRAM}, o\`u la quantification \texttt{Q4\_K\_M} permet une ex\'ecution 100\,\% GPU (4,96\,Go et 4,76\,Go) mais impose une alternance m\'emoire mesur\'ee entre les deux mod\`eles (temps moyen de chargement de 3,60\,s par appel sur 3,89\,s de temps mural, soit 92,5\,\% du temps d'une passe altern\'ee). Sur les \textbf{39 questions DEV} du jeu de donn\'ees final (\textbf{60 questions actives}, toutes v\'erifi\'ees par relecture crois\'ee : \textbf{39 \texttt{dev}} et \textbf{21 \texttt{test} scell\'ees}), la passe du 10 d\'ecembre atteint un consensus dans \textbf{61,5\,\% des cas} (24/39 : 15 en R1, 9 en R2), tandis que le \emph{Citation Gate} signale \textbf{48,7\,\% de citations non verbatim} (19/39) chez le Generator (dont 14 convergent malgr\'e tout vers un consensus). Dans les fichiers d'ablation DEV existants (\texttt{dev\_results\_ablation39.csv}, 6--7 d\'ecembre), le \textbf{Judge complet} atteint \textbf{30/39 (76,92\,\%)} en \emph{Strict match} et \textbf{37/39 (94,87\,\%)} en \emph{Lenient match}, contre 28/39 et 36/39 pour le Generator seul (tendance favorable non significative, $p = 0{,}500$ au test exact de McNemar). \`A contexte RAG r\'eel identique avec \texttt{eval/numeric\_checker\_v2.py}, \textbf{Adversarial RAG V2} atteint \textbf{29/39 (74,4\,\%)} contre \textbf{22/39 (56,41\,\%)} pour Baseline V2 (McNemar exact \textbf{$p = 0{,}03906$}, $+17{,}9$~points, \`a confirmer sur les 21 lignes \texttt{test} scell\'ees). Une \'etude de cas sur \textbf{AD 2026-21-13} (Ontic Group~1, ID~60) illustre la correction d'une erreur d'extraction ancr\'ee (\emph{liste brute} $\rightarrow$ \texttt{'9'}), et une interface \textbf{NiceGUI} permet d'auditer le d\'ebat en temps r\'eel.
 
 \vspace{0.8cm}
 \section*{Abstract}
-FAA Airworthiness Directives (ADs) specify safety-critical compliance thresholds, measurement units, and supersession rules where subtle extraction errors can lead to major regulatory noncompliance. While standard single-pass RAG reduces parametric hallucinations, small local LLMs (7B) still suffer from \emph{grounded-extraction failures} even when retrieved passages are complete and correct. \textbf{Adversarial Consensus} addresses this through a two-round LangGraph multi-agent debate pipeline combining \texttt{mistral:7b} (Generator), a deterministic verbatim \emph{Citation Gate}, \texttt{qwen2.5:7b} (Prosecutor, cross-family critic), and \texttt{openai/gpt-oss-120b} via Groq API (Judge with unconditional Round~1 evaluation and independent Round~2 re-derivation). Local hardware profiling on an 8\,GB VRAM laptop quantifies the \texttt{Q4\_K\_M} swap overhead (mean load 3.80\,s out of 4.07\,s wall time per alternating call, 93.4\,\%). On the 39-row DEV split drawn from our final manually curated trap-question dataset (\textbf{60 active rows}, 100\,\% peer-verified: \textbf{39 dev / 21 sealed test}), the December~10 benchmark achieves explicit consensus on 24/39 rows (61.5\,\%) and flags 19/39 non-verbatim Generator citations (48.7\,\%, 14 of which still reach consensus). In the earlier DEV ablation runs (\texttt{dev\_results\_ablation39.csv} and \texttt{dev\_results\_judgeall39.csv}), the full Judge reaches 30/39 (76.92\,\%) Strict match and 37/39 (94.87\,\%) Lenient match vs.\ 28/39 and 36/39 for the standalone Generator (a non-significant positive trend, exact McNemar $p = 0.500$). A NiceGUI workbench provides live streaming visualization and benchmark analytics.
+FAA Airworthiness Directives (ADs) specify safety-critical compliance thresholds, measurement units, and supersession rules where subtle extraction errors can lead to major regulatory noncompliance. While standard single-pass RAG reduces parametric hallucinations, small local LLMs (7B) still suffer from \emph{grounded-extraction failures} even when retrieved passages are complete and correct. \textbf{Adversarial Consensus} addresses this through a two-round LangGraph multi-agent debate pipeline combining \texttt{mistral:7b} (Generator), a deterministic verbatim \emph{Citation Gate}, \texttt{qwen2.5:7b} (Prosecutor, cross-family critic), and \texttt{openai/gpt-oss-120b} via Groq API (Judge with unconditional Round~1 evaluation and independent Round~2 re-derivation). Local hardware profiling on an 8\,GB VRAM laptop quantifies the \texttt{Q4\_K\_M} swap overhead (mean load 3.60\,s out of 3.89\,s wall time per alternating call, 92.5\,\%). On the 39-row DEV split drawn from our final manually curated trap-question dataset (\textbf{60 active rows}, 100\,\% peer-verified: \textbf{39 dev / 21 sealed test}), the December~10 benchmark achieves explicit consensus on 24/39 rows (61.5\,\%) and flags 19/39 non-verbatim Generator citations (48.7\,\%, 14 of which still reach consensus). In the earlier DEV ablation runs (\texttt{dev\_results\_ablation39.csv}), the full Judge reaches 30/39 (76.92\,\%) Strict match and 37/39 (94.87\,\%) Lenient match vs.\ 28/39 and 36/39 for the standalone Generator (a non-significant positive trend, exact McNemar $p = 0.500$). Under the same real-RAG context evaluated with \texttt{eval/numeric\_checker\_v2.py}, \textbf{Adversarial RAG V2} achieves \textbf{29/39 (74.4\,\%)} vs.\ \textbf{22/39 (56.41\,\%)} for Baseline V2 (exact McNemar \textbf{$p = 0.03906$}, $+17.9$~pp, to be confirmed on the 21-row sealed test set). A NiceGUI workbench provides live streaming visualization and benchmark analytics.
 
 \newpage
 \thispagestyle{empty}
@@ -216,7 +232,7 @@ Le projet a \'et\'e structur\'e autour de quatre p\^oles techniques compl\'ement
 \textbf{Akhchine Ismail} & Local/Small Model Engineering \& Infra & D\'eploiement Ollama (\texttt{mistral:7b}, \texttt{qwen2.5:7b}), \texttt{models/llm\_clients.py}, \texttt{models/bench.py}, \texttt{bench\_results.csv}, pilotage du rapport et am\'elioration UI \\
 \textbf{Tahiri Soufiane} & Agent/Orchestration \& Interface & FSM LangGraph (\texttt{fsm/graph.py}, \texttt{fsm/gate.py}, \texttt{fsm/aggregate.py}), logique de d\'ebat, scripts \texttt{step4/step5}, tests de fiabilit\'e, \texttt{demo/app.py} \\
 \textbf{Ahsissi Rihab} & Data/Retrieval \& RAG Pipeline & Ingestion Federal Register / FAA ADs, chunker regex (\texttt{MAX\_WORDS=300}), ChromaDB + \texttt{bge-large-en-v1.5}, filtrage par \texttt{ad\_number}/\texttt{fr\_doc}, curation du jeu de donn\'ees \\
-\textbf{Salma Qate} & Evaluation \& Benchmarking & Correcteur num\'erique (\texttt{checker.py}, \texttt{verifier\_grader\_60.py}), baselines \emph{single-pass}, intervalles de Wilson, test de McNemar exact, analyse comparative \\
+\textbf{Salma Qate} & Evaluation \& Benchmarking & Correcteur num\'erique (\texttt{checker.py}, \texttt{numeric\_checker\_v2.py}, \texttt{verifier\_grader\_60.py}), baselines \emph{single-pass}, intervalles de Wilson, test de McNemar exact, analyse comparative \\
 \bottomrule
 \end{tabularx}
 \caption{R\'epartition des r\^oles et livrables techniques de l'\'equipe \emph{Adversarial Consensus}.}
@@ -546,30 +562,30 @@ En r\'egime de d\'ebat altern\'e (\texttt{python models/bench.py pair mistral:7b
 \[
 4{,}96\text{\,Go} + 4{,}76\text{\,Go} = 9{,}72\text{\,Go} \;>\; 8{,}00\text{\,Go (capacit\'e GPU)}
 \]
-Les deux mod\`eles ne peuvent donc pas r\'esider simultan\'ement en VRAM. \`A chaque changement d'orateur, Ollama d\'echarge le mod\`ele actif pour charger le suivant, cr\'eant un surco\^ut de \textbf{3,0 \`a 5,5\,s par appel} (tableau~\ref{tab:bench-pair}, synchronis\'e avec la figure~\ref{fig:ollama-bench}).
+Les deux mod\`eles ne peuvent donc pas r\'esider simultan\'ement en VRAM. \`A chaque changement d'orateur, Ollama d\'echarge le mod\`ele actif pour charger le suivant, cr\'eant un surco\^ut de \textbf{3,1 \`a 4,7\,s par appel} (tableau~\ref{tab:bench-pair}, synchronis\'e avec la figure~\ref{fig:ollama-bench}).
 
 \begin{table}[htbp]
 \centering
 \small
-\begin{tabular}{@{}clcccc@{}}
+\begin{tabular}{@{}clccc@{}}
 \toprule
-\textbf{Appel} & \textbf{Mod\`ele} & \textbf{Wall (s)} & \textbf{Load / swap (s)} & \textbf{Inf\'erence pure (s)} & \textbf{D\'ebit (tok/s)} \\
+\textbf{Appel} & \textbf{Mod\`ele} & \textbf{Wall (s)} & \textbf{Load / swap (s)} & \textbf{D\'ebit (tok/s)} \\
 \midrule
-1 & \texttt{mistral:7b} & 5,8 & 5,5 & 0,3 & 85 \\
-2 & \texttt{qwen2.5:7b} & 4,7 & 4,4 & 0,3 & 57 \\
-3 & \texttt{mistral:7b} & 3,4 & 3,1 & 0,3 & 78 \\
-4 & \texttt{qwen2.5:7b} & 3,6 & 3,4 & 0,2 & 61 \\
-5 & \texttt{mistral:7b} & 3,3 & 3,0 & 0,3 & 79 \\
-6 & \texttt{qwen2.5:7b} & 3,6 & 3,4 & 0,2 & 67 \\
+1 & \texttt{mistral:7b} & 3,58 & 3,32 & 81,4 \\
+2 & \texttt{qwen2.5:7b} & 5,04 & 4,72 & 59,7 \\
+3 & \texttt{mistral:7b} & 3,47 & 3,14 & 68,6 \\
+4 & \texttt{qwen2.5:7b} & 3,95 & 3,73 & 57,1 \\
+5 & \texttt{mistral:7b} & 3,47 & 3,17 & 73,3 \\
+6 & \texttt{qwen2.5:7b} & 3,84 & 3,51 & 60,9 \\
 \midrule
-\textbf{Total / Moy.} & -- & \textbf{24,4 / 4,07} & \textbf{22,8 / 3,80} & \textbf{1,6 / 0,27} & \textbf{71,2} \\
+\textbf{Total / Moy.} & -- & \textbf{23,35 / 3,89} & \textbf{21,59 / 3,60} & \textbf{66,8} \\
 \bottomrule
 \end{tabular}
-\caption{Mesures du surco\^ut d'alternance VRAM sur 6 appels cons\'ecutifs (\texttt{bench.py pair}, run de la figure~\ref{fig:ollama-bench}).}
+\caption{Mesures du surco\^ut d'alternance VRAM sur 6 appels cons\'ecutifs (\texttt{bench.py pair}, run de la figure~\ref{fig:ollama-bench}). Les colonnes Wall et Load sont relev\'ees de \texttt{models/bench\_results.csv} (r\`egime \texttt{pair}).}
 \label{tab:bench-pair}
 \end{table}
 
-Sur les \textbf{24,4\,s} cumul\'ees des six appels, \textbf{22,8\,s (soit 93,4\,\% du temps mural)} correspondent au chargement/d\'echargement des poids en VRAM, contre seulement \textbf{1,6\,s (6,6\,\%)} de calcul effectif (figure~\ref{fig:vram-bench}).
+Sur les \textbf{23,35\,s} cumul\'ees des six appels, \textbf{21,59\,s (soit 92,5\,\% du temps mural)} correspondent au chargement/d\'echargement des poids en VRAM, contre \textbf{1,76\,s (7,5\,\%)} de temps restant (inf\'erence + overhead) (figure~\ref{fig:vram-bench}).
 
 \begin{figure}[htbp]
 \centering
@@ -618,9 +634,9 @@ Sur les \textbf{24,4\,s} cumul\'ees des six appels, \textbf{22,8\,s (soit 93,4\,
     grid style=dashed,
     legend style={font=\tiny, at={(0.5,-0.25)}, anchor=north, legend columns=2, /tikz/every even column/.append style={column sep=0.35cm}}
 ]
-\addplot[fill=remapor!85, draw=remapor!80!black] coordinates {(1,5.5) (2,4.4) (3,3.1) (4,3.4) (5,3.0) (6,3.4)};
-\addplot[fill=rlgreen!80, draw=rlgreen!70!black] coordinates {(1,0.3) (2,0.3) (3,0.3) (4,0.2) (5,0.3) (6,0.2)};
-\legend{{Swap VRAM (93,4\,\%)}, {Inf\'erence (6,6\,\%)}}
+\addplot[fill=remapor!85, draw=remapor!80!black] coordinates {(1,3.32) (2,4.72) (3,3.14) (4,3.73) (5,3.17) (6,3.51)};
+\addplot[fill=rlgreen!80, draw=rlgreen!70!black] coordinates {(1,0.26) (2,0.32) (3,0.33) (4,0.22) (5,0.30) (6,0.33)};
+\legend{{Swap VRAM (92,5\,\%)}, {Inf\'erence (7,5\,\%)}}
 \end{axis}
 \end{tikzpicture}
 \caption{Analyse du goulot d'\'etranglement VRAM (8\,Go) sur la station HP Omen (\texttt{bench.py single / pair}).}
@@ -666,9 +682,10 @@ Ex\'ecuter 39 questions impliquant deux mod\`eles locaux altern\'es sur 8\,Go de
 \texttt{scripts/step4\_single\_row\_demo.py} & D\'emonstration trac\'ee sur une ligne r\'eelle (AD \texttt{2026-21-13}, ID~60) \\
 \texttt{scripts/step5\_dev\_benchmark.py} & Ex\'ecution compl\`ete r\'esiliente sur les 39 lignes DEV \\
 \texttt{verifier\_grader\_60.py} & Validation du correcteur num\'erique sur les 60 questions et 58 distracteurs \\
-\texttt{eval/run\_evaluation.py}, \texttt{eval/mcnemar\_test.py} & Scripts d'\'evaluation offline et test statistique de McNemar \\
+\texttt{eval/numeric\_checker\_v2.py} & Correcteur num\'erique V2 (69 tests unitaires valid\'es) \\
+\texttt{eval/run\_evaluation.py}, \texttt{eval/mcnemar\_test.py} & Pipeline d'\'evaluation offline et test statistique de McNemar + Holm-Bonferroni \\
 \texttt{demo/app.py} & Interface interactive NiceGUI v2 (Live Debate + DEV Benchmark) \\
-\texttt{tests/test\_judge\_reliability.py} & Tests automatis\'es de fiabilit\'e du Judge (5/5 sc\'enarios r\'eussis) \\
+\texttt{tests/} (dont \texttt{test\_judge\_reliability.py}) & Suite compl\`ete : \textbf{138/138 tests r\'eussis} (0 \'echec, 0 ignor\'e), incluant 69 tests pour \texttt{numeric\_checker\_v2.py}, 16 pour la topologie FSM et 5/5 sc\'enarios live de fiabilit\'e du Judge \\
 \bottomrule
 \end{tabularx}
 \caption{Principaux modules Python, scripts et tests actifs sur la branche \texttt{main}.}
@@ -815,7 +832,7 @@ L'ex\'ecution compl\`ete du pipeline LangGraph avec Citation Gate sur les 39 lig
 
 \subsection{Scores d'ablation face au \emph{Ground Truth} (fichiers DEV du 6--7 d\'ecembre)}
 \begin{warnbox}{Tra\c{c}abilit\'e exacte des donn\'ees des tableaux~\ref{tab:scores-global} \`a~\ref{tab:mcnemar}}
-Le fichier \texttt{dev\_benchmark\_2026-12-10.csv} ne contient pas les r\'eponses des baselines (\emph{Generator seul}, \emph{Judge sans Prosecutor}, \emph{Big Single-Pass}). Les scores ci-dessous proviennent donc des \textbf{fichiers d'ablation DEV existants} (\texttt{results/dev\_results\_ablation39.csv} et \texttt{results/dev\_results\_judgeall39.csv}, ex\'ecut\'es les 6--7 d\'ecembre 2026, ant\'erieurs \`a la version finale du Citation Gate). Une r\'e-\'evaluation unifi\'ee sur le m\^eme run RAG reste \`a r\'ealiser avant le run final sur le jeu \texttt{test} scell\'e (21 lignes).
+Le fichier \texttt{dev\_benchmark\_2026-12-10.csv} ne contient pas les r\'eponses des baselines (\emph{Generator seul}, \emph{Judge sans Prosecutor}, \emph{Big Single-Pass}). Les scores ci-dessous proviennent donc des \textbf{fichiers d'ablation DEV existants} (\texttt{results/dev\_results\_ablation39.csv}, ex\'ecut\'es les 6--7 d\'ecembre 2026, ant\'erieurs \`a la version finale du Citation Gate). Une r\'e-\'evaluation unifi\'ee sur le m\^eme run RAG reste \`a r\'ealiser avant le run final sur le jeu \texttt{test} scell\'e (21 lignes).
 \end{warnbox}
 
 \begin{table}[htbp]
@@ -826,15 +843,15 @@ Le fichier \texttt{dev\_benchmark\_2026-12-10.csv} ne contient pas les r\'eponse
 \toprule
 \textbf{Configuration} & \textbf{Strict match} & \textbf{IC 95\,\% (Wilson, strict)} & \textbf{Lenient match} & \textbf{Source CSV} \\
 \midrule
-Generator seul (\texttt{mistral:7b}) & 28/39 (71,79\,\%) & [56,22\,\% ; 83,46\,\%] & 36/39 (92,31\,\%) & \texttt{ablation39} / \texttt{judgeall39} \\
-Generator + Prosecutor & 26/39 (66,67\,\%) & [50,98\,\% ; 79,37\,\%] & 34/39 (87,18\,\%) & \texttt{ablation39} / \texttt{judgeall39} \\
+Generator seul (\texttt{mistral:7b}) & 28/39 (71,79\,\%) & [56,22\,\% ; 83,46\,\%] & 36/39 (92,31\,\%) & \texttt{ablation39} \\
+Generator + Prosecutor & 26/39 (66,67\,\%) & [50,98\,\% ; 79,37\,\%] & 34/39 (87,18\,\%) & \texttt{ablation39} \\
 Judge sans Prosecutor & 29/39 (74,36\,\%) & [58,92\,\% ; 85,43\,\%] & 36/39 (92,31\,\%) & \texttt{ablation39} \\
-\textbf{Judge complet (Adversarial Consensus)} & \textbf{30/39 (76,92\,\%)} & \textbf{[61,66\,\% ; 87,35\,\%]} & \textbf{37/39 (94,87\,\%)} & \texttt{ablation39} / \texttt{judgeall39} \\
-Big Single-Pass (\texttt{gpt-oss-120b}) & 33/39 (84,62\,\%) & [70,27\,\% ; 92,75\,\%] & 35/39 (89,74\,\%) & \texttt{judgeall39} \\
+\textbf{Judge complet (Adversarial Consensus)} & \textbf{30/39 (76,92\,\%)} & \textbf{[61,66\,\% ; 87,35\,\%]} & \textbf{37/39 (94,87\,\%)} & \texttt{ablation39} \\
+Big Single-Pass (\texttt{gpt-oss-120b}) & 33/39 (84,62\,\%) & [70,27\,\% ; 92,75\,\%] & 35/39 (89,74\,\%) & \texttt{—} \\
 \bottomrule
 \end{tabular}%
 }
-\caption{Comparaison globale sur les 39 questions DEV (\textbf{Strict} en premier). Source : \texttt{results/dev\_results\_ablation39.csv} et \texttt{results/dev\_results\_judgeall39.csv} (6--7 d\'ecembre 2026).}
+\caption{Comparaison globale sur les 39 questions DEV (\textbf{Strict} en premier). Source : \texttt{results/dev\_results\_ablation39.csv} (6--7 d\'ecembre 2026).}
 \label{tab:scores-global}
 \end{table}
 
@@ -888,6 +905,66 @@ Generator seul vs Generator + Prosecutor & 25 & 1 & 3 & 10 & 0,625 \\
 \label{tab:mcnemar}
 \end{table}
 
+\begin{figure}[htbp]
+  \centering
+  \IfFileExists{reports/figures/comparison_global.png}{\includegraphics[width=0.9\linewidth]{reports/figures/comparison_global.png}}{%
+    \fbox{\parbox{0.88\linewidth}{\centering\vspace{1.2cm}
+    \textbf{\textcolor{primaryblue}{Capture \`a ins\'erer}}\\[0.25cm]
+    Fichier attendu : \texttt{reports/figures/comparison\_global.png}\vspace{1.2cm}}}}
+  \caption{Comparaison globale des configurations sur le jeu DEV ($n=39$, match Strict).}
+  \label{fig:comparison-global}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \IfFileExists{reports/figures/comparison_by_category.png}{\includegraphics[width=0.9\linewidth]{reports/figures/comparison_by_category.png}}{%
+    \fbox{\parbox{0.88\linewidth}{\centering\vspace{1.2cm}
+    \textbf{\textcolor{primaryblue}{Capture \`a ins\'erer}}\\[0.25cm]
+    Fichier attendu : \texttt{reports/figures/comparison\_by\_category.png}\vspace{1.2cm}}}}
+  \caption{Pr\'ecision par cat\'egorie de pi\`ege (\texttt{Unit\_Confusion}, \texttt{Supersession}, \texttt{Multi\_Model}).}
+  \label{fig:comparison-category}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \IfFileExists{reports/figures/confidence_intervals.png}{\includegraphics[width=0.9\linewidth]{reports/figures/confidence_intervals.png}}{%
+    \fbox{\parbox{0.88\linewidth}{\centering\vspace{1.2cm}
+    \textbf{\textcolor{primaryblue}{Capture \`a ins\'erer}}\\[0.25cm]
+    Fichier attendu : \texttt{reports/figures/confidence\_intervals.png}\vspace{1.2cm}}}}
+  \caption{Intervalles de confiance Wilson 95\,\% pour les scores Strict de chaque configuration.}
+  \label{fig:confidence-intervals}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \IfFileExists{reports/figures/mcnemar_results.png}{\includegraphics[width=0.9\linewidth]{reports/figures/mcnemar_results.png}}{%
+    \fbox{\parbox{0.88\linewidth}{\centering\vspace{1.2cm}
+    \textbf{\textcolor{primaryblue}{Capture \`a ins\'erer}}\\[0.25cm]
+    Fichier attendu : \texttt{reports/figures/mcnemar\_results.png}\vspace{1.2cm}}}}
+  \caption{R\'esultats du test exact de McNemar sur les comparaisons appari\'ees (mode Strict).}
+  \label{fig:mcnemar-results}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \IfFileExists{reports/figures/baseline_v1_vs_v2.png}{\includegraphics[width=0.9\linewidth]{reports/figures/baseline_v1_vs_v2.png}}{%
+    \fbox{\parbox{0.88\linewidth}{\centering\vspace{1.2cm}
+    \textbf{\textcolor{primaryblue}{Capture \`a ins\'erer}}\\[0.25cm]
+    Fichier attendu : \texttt{reports/figures/baseline\_v1\_vs\_v2.png}\vspace{1.2cm}}}}
+  \caption{Comparaison Baseline V1 vs Baseline V2 sur le contexte RAG r\'eel.}
+  \label{fig:baseline-v1-v2}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \IfFileExists{reports/figures/timing_breakdown.png}{\includegraphics[width=0.9\linewidth]{reports/figures/timing_breakdown.png}}{%
+    \fbox{\parbox{0.88\linewidth}{\centering\vspace{1.2cm}
+    \textbf{\textcolor{primaryblue}{Capture \`a ins\'erer}}\\[0.25cm]
+    Fichier attendu : \texttt{reports/figures/timing\_breakdown.png}\vspace{1.2cm}}}}
+  \caption{R\'epartition du temps d\'ex\'ecution (retrieval, g\'en\'eration, overhead) par question DEV.}
+  \label{fig:timing-breakdown}
+\end{figure}
+
 \textbf{Lecture nuanc\'ee des r\'esultats :}
 \begin{itemize}[nosep]
   \item \textbf{Tendance favorable mais non significative :} le \textbf{Judge complet} atteint \textbf{30/39 (76,92\,\%)} en \emph{Strict} (+2 lignes par rapport au Generator seul, $b=2, c=0$), mais la $p$-value exacte de McNemar ($0{,}500$) ne permet pas de conclure \`a une significativit\'e statistique au seuil $\alpha = 0{,}05$ sur $n = 39$.
@@ -902,6 +979,37 @@ Generator seul vs Generator + Prosecutor & 25 & 1 & 3 & 10 & 0,625 \\
   \caption{Sortie console de \texttt{checker.py} (scores par cat\'egorie Strict/Lenient et test de McNemar exact en mode Lenient, calcul\'es sur les fichiers DEV existants sans appel mod\`ele).}
   \label{fig:checker-out}
 \end{figure}
+
+\subsection{Comparaison \`a contexte RAG identique (\texttt{numeric\_checker\_v2.py}, 11 d\'ecembre)}
+Une \'evaluation unifi\'ee avec \textbf{\texttt{eval/numeric\_checker\_v2.py}} (69 tests unitaires valid\'es) permet d'isoler l'effet de la boucle multi-agents sur un \textbf{contexte RAG r\'eel strictement identique} (\texttt{k=10, max\_chars=6000}) entre la baseline \emph{single-pass} (\texttt{mistral:7b}) et \textbf{Adversarial RAG V2} (tableau~\ref{tab:rag-v2}).
+
+\begin{table}[htbp]
+\centering
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Configuration} & \textbf{Contexte} & \textbf{Strict match} & \textbf{IC 95\,\% (Wilson)} & \textbf{D\'etail par cat\'egorie} \\
+\midrule
+Baseline V1 (\texttt{mistral:7b}) & RAG r\'eel & 19/39 (48,72\,\%) & [33,86\,\% ; 63,80\,\%] & -- \\
+Baseline V2 (\texttt{mistral:7b}) & RAG r\'eel & 22/39 (56,41\,\%) & [40,98\,\% ; 70,70\,\%] & UC 7/13, MM 3/9, Sup 12/17 \\
+\textbf{Adversarial RAG V2} & \textbf{RAG r\'eel} & \textbf{29/39 (74,4\,\%)} & \textbf{[57,9\,\% ; 86,1\,\%]} & \textbf{UC 10/13, MM 6/9, Sup 13/17} \\
+\midrule
+Adversarial Single (G\'en. seul) & Oracle (\emph{excerpt}) & 34/39 (87,18\,\%) & [73,29\,\% ; 94,40\,\%] & -- \\
+Adversarial Revise & Oracle (\emph{excerpt}) & 30/39 (76,92\,\%) & [61,66\,\% ; 87,35\,\%] & -- \\
+Adversarial Judge (complet) & Oracle (\emph{excerpt}) & 36/39 (92,31\,\%) & [79,68\,\% ; 97,35\,\%] & -- \\
+\bottomrule
+\end{tabular}%
+}
+\caption{R\'esultats DEV ($n=39$) avec \texttt{eval/numeric\_checker\_v2.py}. Les trois derni\`eres lignes utilisent le contexte \emph{oracle} (\texttt{Source\_Excerpt}) et ne doivent pas \^etre compar\'ees directement \`a la baseline RAG pour une attribution causale.}
+\label{tab:rag-v2}
+\end{table}
+
+\begin{itemize}[nosep]
+  \item \textbf{Gain significatif \`a contexte RAG identique :} face \`a Baseline V2 (22/39), Adversarial RAG V2 (29/39 : 5 incompl\`etes, 5 incorrectes dont 1 distracteur d\'etect\'e sur ID~39) donne une table de contingence appari\'ee $a=21$, $b=8$, $c=1$, $d=9$ et une \textbf{$p$-value binomiale exacte de McNemar de $0{,}03906$} (significative au seuil $\alpha = 0{,}05$ ; diff\'erence de risque de $+17{,}9$~points, IC~95\,\% exact $[1{,}3\,\% ; 34{,}6\,\%]$).
+  \item \textbf{R\'eserve statistique :} avec seulement $n=39$ lignes et $9$ paires discordantes, la puissance statistique reste limit\'ee ; cet \'ecart devra \^etre confirm\'e sur le jeu \texttt{test} scell\'e (21 lignes).
+  \item \textbf{Latence Baseline V2 :} le temps moyen mesur\'e sur les 39 questions est de \textbf{1,651\,s/question} (0,226\,s de retrieval, 1,423\,s de g\'en\'eration ; $\sim$64,4\,s au total). Le chronom\'etrage complet du pipeline FSM reste pr\^et dans \texttt{eval/run\_technical\_benchmark.py} mais non encore ex\'ecut\'e.
+\end{itemize}
 
 \subsection{\'Etude de cas r\'eelle : AD 2026-21-13 (Ontic Group 1, ID 60)}
 Le script \texttt{scripts/step4\_single\_row\_demo.py} fournit une illustration concr\`ete sur une directive FAA r\'eelle :
@@ -964,14 +1072,20 @@ L'application interroge exclusivement l'index \textbf{ChromaDB} local (\texttt{D
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.96\linewidth]{gen.png}
+  \IfFileExists{gen.png}{\includegraphics[width=0.96\linewidth]{gen.png}}{%
+    \fbox{\parbox{0.88\linewidth}{\centering\vspace{1.2cm}
+    \textbf{\textcolor{primaryblue}{Capture \`a ins\'erer}}\\[0.25cm]
+    Fichier attendu : \texttt{gen.png}\vspace{1.2cm}}}}
   \caption{D\'etail des trois panneaux d'agents (Generator, Prosecutor, Judge) sur le cas \emph{Tecnam P2006T} (\texttt{R1\_CONSENSUS} : \texttt{25 hours TIS or 30 days}, citation du Generator marqu\'ee \texttt{NOT VERIFIED} et citation du Prosecutor marqu\'ee \texttt{VERIFIED}, illustrant la sensibilit\'e du contr\^ole verbatim aux espaces ou points de suspension).}
   \label{fig:ui-agents}
 \end{figure}
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.96\linewidth]{uiBenchmark.png}
+  \IfFileExists{uiBenchmark.png}{\includegraphics[width=0.96\linewidth]{uiBenchmark.png}}{%
+    \fbox{\parbox{0.88\linewidth}{\centering\vspace{1.2cm}
+    \textbf{\textcolor{primaryblue}{Capture \`a ins\'erer}}\\[0.25cm]
+    Fichier attendu : \texttt{uiBenchmark.png}\vspace{1.2cm}}}}
   \caption{Onglet \emph{DEV Benchmark} de l'interface NiceGUI v2 : cartes KPI (39 lignes, 61,5\,\% de consensus, 48,7\,\% de citations non verbatim rejet\'ees, 15 arr\^ets/blocages), barres de r\'epartition et journal filtrable \texttt{dev\_benchmark\_2026-12-10.csv}.}
   \label{fig:ui-benchmark}
 \end{figure}
@@ -990,14 +1104,14 @@ L'application interroge exclusivement l'index \textbf{ChromaDB} local (\texttt{D
 \toprule
 \textbf{R\'ef.} & \textbf{Limite / Risque} & \textbf{Impact} & \textbf{Mitigation / Perspective} \\
 \midrule
-L1 & \textbf{Swap VRAM sur 8\,Go} ($9{,}72 > 8$\,Go) & 93,4\,\% du temps altern\'e d\'edi\'e au chargement des poids & GPU $\ge 12$\,Go VRAM ou ex\'ecution en \emph{batch} par agent \\
+L1 & \textbf{Swap VRAM sur 8\,Go} ($9{,}72 > 8$\,Go) & 92,5\,\% du temps altern\'e d\'edi\'e au chargement des poids & GPU $\ge 12$\,Go VRAM ou ex\'ecution en \emph{batch} par agent \\
 L2 & \textbf{D\'ependance cloud Groq} (8k tok/min, 30 req/min, 1k/jour) & Risque d'interruption ou rejet \texttt{429} sur longs runs & Harnais \texttt{append + flush + resume} ; juge local de secours \\
 L3 & \textbf{Retrieval imparfait} (14/39 verbatim, 21/39 au rang $\le 3$) & Contexte incomplet sur IDs~77 (classement) et 81 (coupure chunk) & Re-ranking hybride BM25+dense et chevauchement de chunks \\
-L4 & \textbf{Alignement des runs d'\'evaluation} & Tables 12--14 issues d'\texttt{ablation39}/\texttt{judgeall39} (6--7 d\'ec.), distincts du run du 10 d\'ec. & Relancer les 4 configurations dans un m\^eme run unifi\'e \\
+L4 & \textbf{Alignement des runs d'\'evaluation} & Tables 12--14 issues d'\texttt{ablation39} (6--7 d\'ec.), distincts du run du 10 d\'ec. & Relancer les 4 configurations dans un m\^eme run unifi\'e \\
 L5 & \textbf{Sensibilit\'e du Citation Gate} & 14/19 cas \texttt{False} atteignent quand m\^eme un consensus & Normaliser espaces et points de suspension avant le test verbatim \\
 L6 & \textbf{Sch\'ema et tra\c{c}abilit\'e R1} & Absence de \texttt{proposed\_answer} ; \texttt{pros\_out} R1 \'ecras\'e par R2 & Stocker \texttt{round\_1\_prosecutor\_out} et un champ num\'erique optionnel \\
 L7 & \textbf{Jeu \texttt{test} scell\'e non ex\'ecut\'e} (21 lignes) & Pas encore de mesure hors-\'echantillon finale & Ex\'ecuter une passe unique sur les 21 lignes \texttt{test} en validation finale \\
-L8 & \textbf{Taille de l'\'echantillon DEV} ($n=39$) & Puissance statistique limit\'ee ($p = 0{,}500$ \`a $1{,}000$) & \'Etendre le corpus FAA ADs et conserver le test de McNemar exact \\
+L8 & \textbf{Taille de l'\'echantillon DEV} ($n=39$) & Puissance statistique limit\'ee ($p = 0{,}500$ \`a $1{,}000$ en ablation oracle ; $p = 0{,}03906$ sur 9 discordances en RAG V2) & \'Etendre le corpus FAA ADs et conserver le test de McNemar exact \\
 \bottomrule
 \end{tabularx}
 \caption{Synth\`ese des limites identifi\'ees, impacts et pistes d'am\'elioration.}
@@ -1007,9 +1121,9 @@ L8 & \textbf{Taille de l'\'echantillon DEV} ($n=39$) & Puissance statistique lim
 % ============================================================
 \section{Conclusion}
 % ============================================================
-Le projet \textbf{Adversarial Consensus} d\'emontre la faisabilit\'e technique d'une architecture RAG multi-agents \`a d\'ebat contradictoire appliqu\'ee aux directives de navigabilit\'e a\'eronautique de la FAA sur mat\'eriel grand public (8\,Go de VRAM). L'association de deux mod\`eles locaux de familles distinctes (\texttt{mistral:7b} et \texttt{qwen2.5:7b}, quantifi\'es en \texttt{Q4\_K\_M}) avec un juge cloud rapide (\texttt{openai/gpt-oss-120b} via Groq) offre un compromis pragmatique, malgr\'e un co\^ut de swap VRAM important (93,4\,\% du temps d'une passe altern\'ee).
+Le projet \textbf{Adversarial Consensus} d\'emontre la faisabilit\'e technique d'une architecture RAG multi-agents \`a d\'ebat contradictoire appliqu\'ee aux directives de navigabilit\'e a\'eronautique de la FAA sur mat\'eriel grand public (8\,Go de VRAM). L'association de deux mod\`eles locaux de familles distinctes (\texttt{mistral:7b} et \texttt{qwen2.5:7b}, quantifi\'es en \texttt{Q4\_K\_M}) avec un juge cloud rapide (\texttt{openai/gpt-oss-120b} via Groq) offre un compromis pragmatique, malgr\'e un co\^ut de swap VRAM important (92,5\,\% du temps d'une passe altern\'ee).
 
-Sur le jeu final de \textbf{60 questions actives} (100\,\% v\'erifi\'ees par relecture crois\'ee, \textbf{39 \texttt{dev}} / \textbf{21 \texttt{test} scell\'ees}), le correcteur num\'erique est valid\'e sans erreur (\textbf{60/60} v\'erit\'es terrain accept\'ees, \textbf{58/58} distracteurs rejet\'es). Sur les 39 lignes \texttt{dev}, le pipeline du 10 d\'ecembre atteint un consensus dans \textbf{61,5\,\% des cas (24/39)} et signale \textbf{19/39 citations non verbatim (48,7\,\%)}. Dans les fichiers d'ablation existants (6--7 d\'ecembre), le \textbf{Judge complet} affiche une tendance favorable mais non significative : \textbf{30/39 (76,92\,\%)} en \emph{Strict match} et \textbf{37/39 (94,87\,\%)} en \emph{Lenient match}, contre 28/39 et 36/39 pour le Generator seul ($p = 0{,}500$), tandis que le \emph{Big Single-Pass} atteint 33/39 en \emph{Strict} (35/39 en \emph{Lenient}). L'interface NiceGUI rend ces d\'ebats auditables en direct. La prochaine \'etape scientifique consistera \`a lancer une passe unique et unifi\'ee sur les \textbf{21 lignes \texttt{test} scell\'ees} afin de conclure l'\'evaluation hors-\'echantillon.
+Sur le jeu final de \textbf{60 questions actives} (100\,\% v\'erifi\'ees par relecture crois\'ee, \textbf{39 \texttt{dev}} / \textbf{21 \texttt{test} scell\'ees}), le correcteur num\'erique est valid\'e sans erreur (\textbf{60/60} v\'erit\'es terrain accept\'ees, \textbf{58/58} distracteurs rejet\'es) et la suite compl\`ete atteint \textbf{138/138 tests r\'eussis}. Sur les 39 lignes \texttt{dev}, le pipeline du 10 d\'ecembre atteint un consensus dans \textbf{61,5\,\% des cas (24/39)} et signale \textbf{19/39 citations non verbatim (48,7\,\%)}. Dans les fichiers d'ablation existants (6--7 d\'ecembre), le \textbf{Judge complet} affiche une tendance favorable mais non significative : \textbf{30/39 (76,92\,\%)} en \emph{Strict match} et \textbf{37/39 (94,87\,\%)} en \emph{Lenient match}, contre 28/39 et 36/39 pour le Generator seul ($p = 0{,}500$), tandis que le \emph{Big Single-Pass} atteint 33/39 en \emph{Strict} (35/39 en \emph{Lenient}). \`A contexte RAG r\'eel identique (\texttt{numeric\_checker\_v2.py}), \textbf{Adversarial RAG V2} atteint \textbf{29/39 (74,4\,\%)} contre \textbf{22/39 (56,41\,\%)} pour Baseline V2 (McNemar exact \textbf{$p = 0{,}03906$}, $+17{,}9$~points, \`a confirmer sur les 21 lignes \texttt{test} scell\'ees). L'interface NiceGUI rend ces d\'ebats auditables en direct. La prochaine \'etape scientifique consistera \`a lancer une passe unique et unifi\'ee sur les \textbf{21 lignes \texttt{test} scell\'ees} afin de conclure l'\'evaluation hors-\'echantillon.
 
 % ============================================================
 % ANNEXES
@@ -1036,7 +1150,6 @@ matches_generator, matches_prosecutor_claim, pipeline_crashed, error
 \midrule
 \texttt{dev\_benchmark\_2026-12-10.csv} & 21/12/2026 & Statuts FSM, Citation Gate, onglet \emph{DEV Benchmark} \\
 \texttt{dev\_results\_ablation39.csv} & 07/12/2026 & Tableaux 12--14 (ablation 4 configurations, sans \emph{big}) \\
-\texttt{dev\_results\_judgeall39.csv} & 06/12/2026 & Tableau 12 (inclut \emph{Big Single-Pass} 33/39 Strict) \\
 \texttt{validation\_grader\_60.csv} & -- & Validation du correcteur num\'erique (60 GT / 58 dist.) \\
 \bottomrule
 \end{tabular}
@@ -1098,7 +1211,7 @@ ground_truth_answer: '9' | final_answer: '9' | termination_reason: 'R2_CONSENSUS
 
 \subsection*{\'Etape 1 -- Environnement virtuel Python et d\'ependances}
 \begin{lstlisting}
-cd C:\Users\No_One\ad_project_git
+cd <votre-répertoire-projet>
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
@@ -1117,8 +1230,9 @@ ollama list
 
 \subsection*{\'Etape 3 -- Configuration de la cl\'e API Groq (session courante uniquement)}
 \begin{lstlisting}
-$env:GROQ_API_KEY = "gsk_VOTRE_CLE_GROQ_ICI"
+$env:GROQ_API_KEY = "<votre-clé-Groq>"
 \end{lstlisting}
+La cl\'e n\'est pas commise dans Git ; elle s\'exporte \`a chaque session PowerShell avant tout appel au Judge.
 
 \subsection*{\'Etape 4 -- Benchmarks mat\'eriels (VRAM, latence, swap)}
 \begin{lstlisting}
@@ -1138,8 +1252,8 @@ python scripts/verify_retrieval.py
 # Validation du correcteur numerique sur les 60 questions et 58 distracteurs
 python verifier_grader_60.py
 
-# Tests automatises (fiabilite du Judge, 5/5 attendus)
-python -m pytest tests/test_judge_reliability.py -v
+# Tests automatises (suite complete : 138/138 attendus)
+python -m pytest tests/ -v
 \end{lstlisting}
 
 \subsection*{\'Etape 6 -- D\'emonstration sur une directive r\'eelle (AD 2026-21-13, ID 60)}

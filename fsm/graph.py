@@ -103,6 +103,10 @@ def generator_node(
             raw_retrieved_context = "\n".join(h["text"] for h in hits)
         else:
             retrieval_failed = True
+    else:
+        # No AD number → retrieval impossible; treat as retrieval failure so
+        # the Generator is never called with empty context.
+        retrieval_failed = True
 
     # Context actually fed to the model: truncated retrieved context when
     # retrieval succeeded, otherwise the manually supplied context passthrough.

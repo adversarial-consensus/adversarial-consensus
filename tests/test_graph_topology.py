@@ -296,6 +296,62 @@ def test_graph_r2_hard_stop_and_cumulative_tokens():
     assert "Final:" in summary
 
 
+def test_generator_node_excludes_on_empty_ad_number_and_no_context():
+    """Empty AD number with no manual context → retrieval_excluded, generator never called."""
+    from fsm.graph import generator_node, build_initial_state
+
+    generator_called = {"count": 0}
+
+    def generator_fn(question, context, prior_round_summary=None):
+        generator_called["count"] += 1
+        raise AssertionError("Generator must not be called with empty context")
+
+    state = build_initial_state(
+        row_id="T-empty",
+        question="What is the inspection interval?",
+        ad_number="",
+        context="",
+        source_excerpt="",
+        ground_truth_answer="",
+    )
+    result = generator_node(state, generator_fn=generator_fn)
+
+    assert result["retrieval_excluded"] is True
+    assert result["termination_reason"] == "RETRIEVAL_EXCLUDED"
+    assert result["generator_out"] is None
+    assert generator_called["count"] == 0
+
+
+def test_generator_node_runs_with_manual_context_without_ad_number():
+    """No AD number but manual context provided → generator runs, not excluded."""
+    from fsm.graph import generator_node, build_initial_state
+
+    generator_called = {"count": 0}
+
+    def generator_fn(question, context, prior_round_summary=None):
+        generator_called["count"] += 1
+        from schemas.outputs import GeneratorOutput
+        return GeneratorOutput(
+            cited_text="inspection every 400 hours",
+            reasoning="The AD states 400 hours.",
+            answer="400 hours",
+        ), False, 0.0
+
+    state = build_initial_state(
+        row_id="T-manual",
+        question="What is the inspection interval?",
+        ad_number="",
+        context="The AD requires inspection every 400 hours.",
+        source_excerpt="",
+        ground_truth_answer="",
+    )
+    result = generator_node(state, generator_fn=generator_fn)
+
+    assert result["retrieval_excluded"] is False
+    assert result["generator_out"] is not None
+    assert generator_called["count"] == 1
+
+
 def test_graph_builds_with_default_real_agent_fallback_imports():
     """T2-6b: build_debate_graph() with no injected callables compiles, and the
     real agent modules used as fallback imports inside the nodes (graph.py
