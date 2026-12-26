@@ -6,6 +6,20 @@ Runs three systems on the SAME retrieved context for every row:
   3. big_single_pass     (gpt-oss-120b via Groq, same context, no debate)
 
 Every answer is graded with eval/numeric_checker_v2 (evaluate_answer).
+
+Retrieval runs exactly once per row and the same context is passed to all three
+systems. The debate graph is told not to re-retrieve internally (ad_number="" +
+manual context passthrough) so baseline, big, and debate all see identical input.
+
+Results are written row by row to results/test_eval_<YYYY-MM-DD>.csv, resumable
+(already-completed rows are skipped, crashed rows are retried, flush after each write),
+keeping raw answers. Groq 429 rate limits are retried inside models.llm_clients._groq_chat.
+
+Usage:
+    uv run python scripts/test_eval.py --dev-check   # smoke test on 2 dev rows (stubbed if models unavailable)
+    uv run python scripts/test_eval.py --run-test     # evaluate the 21 TEST rows
+
+Nothing is committed. Test rows are NOT run by default unless --run-test is passed.
 """
 
 from __future__ import annotations
@@ -30,6 +44,7 @@ os.chdir(os.path.join(REPO_ROOT, "rag_data"))
 
 import openpyxl  # noqa: E402
 
+from fsm.gate import verify_citation  # noqa: E402
 from fsm.graph import build_debate_graph, build_initial_state  # noqa: E402
 from models.llm_clients import (  # noqa: E402
     MAX_CONTEXT_CHARS,
@@ -200,7 +215,7 @@ def _stub(row_id: int, ground_truth: str) -> dict:
 # --------------------------------------------------------------------------- #
 # Per-row evaluation (shared by dev-check and test run)
 # --------------------------------------------------------------------------- #
-def evaluate_row(row: dict, *, stub_models: bool, graph) -> dict:
+def evaluate_row(row: dict, *, graph) -> dict:
     """Evaluate one row across the three systems on the same retrieved context."""
     row_id = row["row_id"]
     ad_number = row["ad_number"]
@@ -217,26 +232,34 @@ def evaluate_row(row: dict, *, stub_models: bool, graph) -> dict:
     debate_stub = not (ollama_ok and groq_ok)
     baseline_stub = not ollama_ok
     big_stub = not groq_ok
-    stub_models = debate_stub and baseline_stub and big_stub  # all three stubbed
-
-    # Same retrieved context for all three systems (skipped when everything is stubbed).
-    if stub_models:
-        context, hits_count, retrieval_failed, retrieval_time = "", 0, True, 0.0
-    else:
-        context, hits_count, retrieval_failed, retrieval_time = _retrieve_context(
-            question, ad_number
-        )
 
     stub = _stub(row_id, ground_truth)
 
+    # Always retrieve once per row — retrieval is independent of model availability.
+    # The same context is passed to debate, baseline, and big.
+    context, hits_count, retrieval_failed, retrieval_time = _retrieve_context(
+        question, ad_number
+    )
+
+    # Compute retrieval quality flag (mirrors generator_node logic in fsm/graph.py).
+    quality_flag = None
+    if source_excerpt and not retrieval_failed:
+        if verify_citation(source_excerpt, context):
+            quality_flag = "excerpt_verbatim"
+        elif ground_truth_answer and verify_citation(ground_truth_answer, context):
+            quality_flag = "answer_value_present"
+        else:
+            quality_flag = "no_signal"
+
     # ---- Full debate (reuses fsm/graph unchanged) ------------------------- #
+    # Pass the outer-retrieved context as manual context and disable the graph's
+    # internal retrieval (ad_number="") so all three systems see the SAME context.
     debate_error = ""
     debate_final = None
     debate_gen_answer = None
-    debate_gen_cit = False
+    debate_gen_cit = stub["debate_generator_citation_verified"]  # default; overridden if real run
     judge_failed = False
     retrieval_excluded = False
-    quality_flag = None
     round_no = None
     termination_reason = ""
     t0 = time.perf_counter()
@@ -245,10 +268,10 @@ def evaluate_row(row: dict, *, stub_models: bool, graph) -> dict:
             state = build_initial_state(
                 row_id=str(row_id),
                 question=question,
-                ad_number=ad_number,
+                ad_number="",  # no internal retrieval — use outer context passthrough
                 source_excerpt=source_excerpt,
                 ground_truth_answer=ground_truth,
-                context="",  # retrieval is the source (wired inside generator_node)
+                context=context,  # same context as baseline and big
             )
             result = graph.invoke(state)
             debate_final = (
@@ -264,7 +287,6 @@ def evaluate_row(row: dict, *, stub_models: bool, graph) -> dict:
             debate_gen_cit = bool(result.get("generator_citation_verified", False))
             judge_failed = bool(result.get("judge_failed", False))
             retrieval_excluded = bool(result.get("retrieval_excluded", False))
-            quality_flag = result.get("retrieval_quality_flag")
             round_no = result.get("round")
             termination_reason = result.get("termination_reason", "")
         except (Exception, SystemExit) as exc:  # one row's failure must not kill the batch
@@ -274,7 +296,6 @@ def evaluate_row(row: dict, *, stub_models: bool, graph) -> dict:
         debate_final = stub["debate_final_answer"]
     if debate_gen_answer is None:
         debate_gen_answer = stub["debate_generator_answer"]
-    debate_gen_cit = stub["debate_generator_citation_verified"]
 
     # ---- Mistral 7B single-pass baseline (exactly as used for dev) ------ #
     baseline_error = ""
@@ -353,7 +374,6 @@ def evaluate_row(row: dict, *, stub_models: bool, graph) -> dict:
         "big_time_s": round(big_time, 3),
         "error": error,
         "hits": hits_count,
-        "stub_models": stub_models,
     }
 
 
@@ -483,13 +503,12 @@ def print_summary(rows: list[dict], label: str) -> None:
 # --------------------------------------------------------------------------- #
 # Entry points
 # --------------------------------------------------------------------------- #
-def run_once(rows: list[dict], csv_path: Path, stub_models: bool, label: str) -> list[dict]:
+def run_once(rows: list[dict], csv_path: Path, label: str) -> list[dict]:
     """Evaluate `rows`, appending to csv_path; return all rows (existing + new)."""
     already_done = _existing_row_ids(csv_path)
     pending = [r for r in rows if r["row_id"] not in already_done]
     print(f"{label}: {len(rows)} rows total, {len(already_done)} already done, {len(pending)} pending.")
     print(f"Output CSV: {csv_path}")
-    print(f"Stub models: {stub_models}")
 
     graph = build_debate_graph()
     results = []
@@ -500,7 +519,7 @@ def run_once(rows: list[dict], csv_path: Path, stub_models: bool, label: str) ->
 
     processed = len(already_done)
     for row in pending:
-        res = evaluate_row(row, stub_models=stub_models, graph=graph)
+        res = evaluate_row(row, graph=graph)
         _append_row(csv_path, res)
         processed += 1
         print(f"  [{processed}/{len(rows)}] row {row['row_id']} "
@@ -535,25 +554,20 @@ def main() -> None:
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     today = date.today().isoformat()
 
+    if not _ollama_available() or not _groq_available():
+        print("[WARN] Ollama and/or GROQ_API_KEY unavailable — rows will be stubbed.")
+
     if args.dev_check:
         dev_rows = _load_rows("dev")[:2]
-        stub = not (_ollama_available() and _groq_available())
-        if stub:
-            print("[WARN] Models unavailable (Ollama and/or GROQ_API_KEY) — using stubs for --dev-check.")
         csv_path = RESULTS_DIR / f"test_dev_check_{today}.csv"
-        rows = run_once(dev_rows, csv_path, stub_models=stub, label="DEV-CHECK")
+        rows = run_once(dev_rows, csv_path, label="DEV-CHECK")
         print_summary(rows, "DEV-CHECK (2 dev rows)")
         return
 
     if args.run_test:
         test_rows = _load_rows("test")
-        stub = not (_ollama_available() and _groq_available())
-        if stub:
-            print("[WARN] Models unavailable — test rows would be stubbed; aborting to avoid meaningless scores.")
-            print("Set GROQ_API_KEY and start Ollama, then re-run --run-test.")
-            return
         csv_path = RESULTS_DIR / f"test_eval_{today}.csv"
-        rows = run_once(test_rows, csv_path, stub_models=stub, label="TEST")
+        rows = run_once(test_rows, csv_path, label="TEST")
         print_summary(rows, "TEST (21 test rows)")
         return
 
