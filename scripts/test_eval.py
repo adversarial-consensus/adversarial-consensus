@@ -236,7 +236,6 @@ def evaluate_row(row: dict, *, graph) -> dict:
     stub = _stub(row_id, ground_truth)
 
     # Always retrieve once per row — retrieval is independent of model availability.
-    # The same context is passed to debate, baseline, and big.
     context, hits_count, retrieval_failed, retrieval_time = _retrieve_context(
         question, ad_number
     )
@@ -251,9 +250,18 @@ def evaluate_row(row: dict, *, graph) -> dict:
         else:
             quality_flag = "no_signal"
 
+    # Use one shared retrieved context for all three systems whenever retrieval
+    # succeeds: tell the graph to skip its own internal retrieval (ad_number="")
+    # so debate, baseline and big see IDENTICAL input. If retrieval yields
+    # nothing, fall back to the graph's internal retrieval for the debate so the
+    # row is not silently lost (baseline/big still get the empty context).
+    use_shared_context = bool(context) and not retrieval_failed
+    graph_ad_number = "" if use_shared_context else ad_number
+
     # ---- Full debate (reuses fsm/graph unchanged) ------------------------- #
-    # Pass the outer-retrieved context as manual context and disable the graph's
-    # internal retrieval (ad_number="") so all three systems see the SAME context.
+    # When use_shared_context is True, the outer-retrieved context is passed as
+    # manual context and the graph skips internal retrieval, so all three systems
+    # see the SAME context. Otherwise the graph runs its own internal retrieve.
     debate_error = ""
     debate_final = None
     debate_gen_answer = None
@@ -268,10 +276,10 @@ def evaluate_row(row: dict, *, graph) -> dict:
             state = build_initial_state(
                 row_id=str(row_id),
                 question=question,
-                ad_number="",  # no internal retrieval — use outer context passthrough
+                ad_number=graph_ad_number,
                 source_excerpt=source_excerpt,
                 ground_truth_answer=ground_truth,
-                context=context,  # same context as baseline and big
+                context=context,
             )
             result = graph.invoke(state)
             debate_final = (
