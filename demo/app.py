@@ -600,8 +600,8 @@ async def _run_debate() -> None:
     STATE.gt_revealed = False
     reset_panels()
 
-    question = REFS.question_inp.value or STATE.question
-    ad_number = REFS.ad_inp.value or STATE.ad_number
+    question = REFS.question_inp.value or ""
+    ad_number = REFS.ad_inp.value or ""
 
     # Custom questions require an AD number so retrieval has a filter key.
     # Never run any agent with empty context — they would invent evidence.
@@ -612,6 +612,10 @@ async def _run_debate() -> None:
             type="negative",
             timeout=6000,
         )
+        # A refused run must clear previous results so no stale output remains.
+        STATE.data = {}
+        STATE.question = ""
+        STATE.ad_number = ""
         REFS.run_btn.enabled = True
         set_badge(REFS.lock_chip, "● System ready", GREEN, GREEN_BG, GREEN_BD)
         STATE.running = False
