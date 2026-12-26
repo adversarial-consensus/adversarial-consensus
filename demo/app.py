@@ -514,11 +514,15 @@ def render_prosecutor(merged: dict) -> None:
             set_badge(REFS.pro_obj_badge, "NO OBJECTION", GREEN, GREEN_BG, GREEN_BD)
         REFS.pro_reason.text = pros.reason or "No rationale provided."
         REFS.pro_cited.text = pros.cited_text or "(no cited text)"
-    verified = merged.get("citation_verified")
-    if verified is True:
-        set_badge(REFS.pro_cite_badge, "✓ VERIFIED", GREEN, GREEN_BG, GREEN_BD)
-    elif verified is False:
-        set_badge(REFS.pro_cite_badge, "✕ OVERRIDDEN", RED, RED_BG, RED_BD)
+
+    # Citation badge: only when the Prosecutor actually ran and its quote
+    # was really checked against context. Never show VERIFIED by default.
+    if pros is not None:
+        verified = merged.get("citation_verified")
+        if verified is True:
+            set_badge(REFS.pro_cite_badge, "✓ VERIFIED", GREEN, GREEN_BG, GREEN_BD)
+        elif verified is False:
+            set_badge(REFS.pro_cite_badge, "✕ OVERRIDDEN", RED, RED_BG, RED_BD)
 
 
 def render_judge(merged: dict) -> None:
@@ -596,8 +600,27 @@ async def _run_debate() -> None:
     STATE.gt_revealed = False
     reset_panels()
 
-    question = REFS.question_inp.value or STATE.question
-    ad_number = REFS.ad_inp.value or STATE.ad_number
+    question = REFS.question_inp.value or ""
+    ad_number = REFS.ad_inp.value or ""
+
+    # Custom questions require an AD number so retrieval has a filter key.
+    # Never run any agent with empty context — they would invent evidence.
+    if not ad_number:
+        ui.notify(
+            "AD number is required. Enter an AD number (e.g. 2026-21-13) "
+            "or select a DEV row.",
+            type="negative",
+            timeout=6000,
+        )
+        # A refused run must clear previous results so no stale output remains.
+        STATE.data = {}
+        STATE.question = ""
+        STATE.ad_number = ""
+        REFS.run_btn.enabled = True
+        set_badge(REFS.lock_chip, "● System ready", GREEN, GREEN_BG, GREEN_BD)
+        STATE.running = False
+        return
+
     STATE.question = question
     STATE.ad_number = ad_number
 
